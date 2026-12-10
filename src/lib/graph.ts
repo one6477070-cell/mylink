@@ -1,12 +1,15 @@
-import { TAPE_COLORS } from './colors'
-import { displayThought, findKeywordsInThought, keywordId } from './keyword'
-import type { Fragment, Link, MapData, Person } from './types'
+import { PERSON_COLORS } from './colors'
+import { displayThought, findTags, findWikiLinks, keywordId } from './keyword'
+import type { CalEvent, Fragment, Journal, Link, MapData, Person } from './types'
 
 /** 목록이나 안내 문구에 쓸 짧은 이름 */
 export function fragmentLabel(f: Fragment, max = 40): string {
   const text = f.kind === 'thought' ? displayThought(f.text) : f.text
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
+
+/** 이 노트를 [[링크]]로 부른 곳: 다른 개념 노트, 또는 훈련 일지 */
+export type Backlink = { kind: 'note' | 'journal'; id: string }
 
 export type PersonInfo = Person & { color: string; firstAt: number }
 
@@ -27,8 +30,13 @@ export type MapModel = {
   isolated: Fragment[]
   /** 본문 링크 중 두 끝이 모두 있는 것 */
   mentions: Mention[]
-  /** 이 노트를 본문에서 [[링크]]로 부른 다른 노트 */
-  backlinks: Map<string, string[]>
+  /** 이 노트를 본문에서 [[링크]]로 부른 다른 노트와 일지 */
+  backlinks: Map<string, Backlink[]>
+  /** #태그 → 그 태그를 쓴 개념 노트 */
+  tags: Map<string, string[]>
+  events: CalEvent[]
+  journals: Journal[]
+  journalById: Map<string, Journal>
   /** 이 노트 본문이 가리키는데 아직 없는 노트 (제목) */
   unresolved: Map<string, string[]>
 }
@@ -48,17 +56,19 @@ export function buildModel(data: MapData): MapModel {
 
   // 본문 링크와 백링크
   const mentions: Mention[] = []
-  const backlinks = new Map<string, string[]>()
+  const backlinks = new Map<string, Backlink[]>()
   const unresolved = new Map<string, string[]>()
   const touched = new Set<string>()
-  const addBack = (to: string, from: string) => {
+  const addBack = (to: string, from: Backlink) => {
     const list = backlinks.get(to) ?? []
-    if (!list.includes(from)) list.push(from)
+    if (!list.some((b) => b.kind === from.kind && b.id === from.id)) list.push(from)
     backlinks.set(to, list)
   }
+  const tags = new Map<string, string[]>()
   for (const f of fragments) {
     if (f.kind !== 'keyword' || !f.body) continue
-    for (const label of findKeywordsInThought(f.body)) {
+    for (const tag of findTags(f.body)) tags.set(tag, [...(tags.get(tag) ?? []), f.id])
+    for (const label of findWikiLinks(f.body)) {
       const to = keywordId(label)
       if (to === f.id) continue
       if (!byId.has(to)) {
@@ -67,9 +77,17 @@ export function buildModel(data: MapData): MapModel {
       }
       mentions.push({ from: f.id, to })
       touched.add(f.id).add(to)
-      addBack(to, f.id)
+      addBack(to, { kind: 'note', id: f.id })
     }
   }
+  const journals = [...(data.journals ?? [])].sort((x, y) => y.date.localeCompare(x.date) || x.createdAt - y.createdAt)
+  for (const j of journals) {
+    for (const label of findWikiLinks(j.body)) {
+      const to = keywordId(label)
+      if (byId.has(to)) addBack(to, { kind: 'journal', id: j.id })
+    }
+  }
+  const events = [...(data.events ?? [])]
 
   // 사람별 색: 지도에 처음 나타난 순서대로 테이프 색을 나눠 준다
   const first = new Map<string, PersonInfo>()
@@ -84,9 +102,11 @@ export function buildModel(data: MapData): MapModel {
   }
   for (const l of links) touch(l.createdBy, l.createdAt)
   for (const f of fragments) if (f.updatedBy) touch(f.updatedBy, f.updatedAt)
+  for (const j of journals) touch(j.createdBy, j.createdAt)
+  for (const e of events) touch(e.createdBy, e.createdAt)
   const people = [...first.values()]
     .sort((x, y) => x.firstAt - y.firstAt || x.uid.localeCompare(y.uid))
-    .map((p, i) => ({ ...p, color: TAPE_COLORS[i % TAPE_COLORS.length] }))
+    .map((p, i) => ({ ...p, color: PERSON_COLORS[i % PERSON_COLORS.length] }))
   const colors = new Map(people.map((p) => [p.uid, p.color]))
 
   return {
@@ -95,11 +115,15 @@ export function buildModel(data: MapData): MapModel {
     links,
     linksOf,
     people,
-    colorOf: (uid) => colors.get(uid) ?? TAPE_COLORS[0],
+    colorOf: (uid) => colors.get(uid) ?? PERSON_COLORS[0],
     isolated: fragments.filter((f) => (linksOf.get(f.id)?.length ?? 0) === 0 && !touched.has(f.id)),
     mentions,
     backlinks,
     unresolved,
+    tags,
+    events,
+    journals,
+    journalById: new Map(journals.map((j) => [j.id, j])),
   }
 }
 

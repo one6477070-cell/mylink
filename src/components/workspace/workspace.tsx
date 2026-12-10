@@ -1,0 +1,259 @@
+'use client'
+
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { buildModel } from '@/lib/graph'
+import { cleanKeyword, keywordId, keywordKey } from '@/lib/keyword'
+import { describeError } from '@/lib/misc'
+import { journalId } from '@/lib/dates'
+import type { MapStore } from '@/lib/store/types'
+import type { MapData, Person } from '@/lib/types'
+import { cn } from '@/lib/utils'
+import { CalendarView } from './calendar-view'
+import { tabKey, WorkspaceContext, type Tab, type TabInput, type Workspace as WorkspaceValue } from './context'
+import { GraphView } from './graph-view'
+import { JournalView } from './journal-view'
+import { LeftSidebar } from './left-sidebar'
+import { NewNoteDialog } from './new-note'
+import { NoteView } from './note-view'
+import { usePrefs } from './prefs'
+import { QuickSwitcher } from './quick-switcher'
+import { Resizer } from './resizer'
+import { Ribbon } from './ribbon'
+import { RightSidebar } from './right-sidebar'
+import { StatusBar } from './status-bar'
+import { StructureView } from './structure-view'
+import { TabBar } from './tab-bar'
+
+type Toast = { id: number; text: string; tone: 'info' | 'error' }
+
+const GRAPH_TAB: Tab = { key: 'graph', kind: 'graph' }
+
+function toTab(t: TabInput): Tab {
+  const key = tabKey(t)
+  if (t.kind === 'note') return { key, kind: 'note', id: t.id }
+  if (t.kind === 'journal') return { key, kind: 'journal', date: t.date, uid: t.uid }
+  if (t.kind === 'structure') return { key: 'structure', kind: 'structure' }
+  if (t.kind === 'calendar') return { key: 'calendar', kind: 'calendar' }
+  return GRAPH_TAB
+}
+
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => window.matchMedia('(max-width: 767px)').matches)
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)')
+    const on = () => setNarrow(mq.matches)
+    mq.addEventListener('change', on)
+    return () => mq.removeEventListener('change', on)
+  }, [])
+  return narrow
+}
+
+/**
+ * 공유형 옵시디언 화면: 리본 | 왼쪽 사이드바 | 탭과 본문 | 오른쪽 사이드바, 맨 아래 상태 줄.
+ * 사이드바는 여닫고 끌어서 너비를 바꾼다 (이 브라우저에만 기억).
+ */
+export function Workspace({ store, user, data, notice }: { store: MapStore; user: Person; data: MapData; notice?: string }) {
+  const model = useMemo(() => buildModel(data), [data])
+  const [prefs, setPrefs] = usePrefs()
+  const narrow = useNarrow()
+  const [tabs, setTabs] = useState<Tab[]>([GRAPH_TAB])
+  const [activeKey, setActiveKey] = useState('graph')
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [highlight, setHighlightState] = useState<{ ids: Set<string>; label: string } | null>(null)
+  const [quick, setQuick] = useState(false)
+  const [newNote, setNewNote] = useState(false)
+  const [toast, setToast] = useState<Toast | null>(null)
+
+  const active = tabs.find((t) => t.key === activeKey) ?? GRAPH_TAB
+
+  const say = useCallback((text: string, tone: Toast['tone'] = 'info') => setToast({ id: Date.now(), text, tone }), [])
+  useEffect(() => {
+    if (!toast) return
+    const t = window.setTimeout(() => setToast(null), toast.tone === 'error' ? 6000 : 2400)
+    return () => window.clearTimeout(t)
+  }, [toast])
+
+  const run = useCallback(
+    async (job: () => Promise<void>, done?: string) => {
+      try {
+        await job()
+        if (done) say(done)
+        return true
+      } catch (e) {
+        say(describeError(e), 'error')
+        return false
+      }
+    },
+    [say],
+  )
+
+  const open = useCallback(
+    (input: TabInput, opts?: { newTab?: boolean }) => {
+      const tab = toTab(input)
+      if (tab.kind === 'note') setSelectedId(tab.id)
+      setTabs((old) => {
+        if (old.some((t) => t.key === tab.key)) return old
+        const cur = old.find((t) => t.key === activeKey)
+        // 노트·일지는 지금 탭이 노트·일지면 그 자리에서 바꾼다 (옵시디언처럼)
+        const replace = !opts?.newTab && cur && (cur.kind === 'note' || cur.kind === 'journal') && (tab.kind === 'note' || tab.kind === 'journal')
+        if (replace) return old.map((t) => (t.key === cur.key ? tab : t))
+        return [...old, tab]
+      })
+      setActiveKey(tab.key)
+      if (narrow) setPrefs({ leftOpen: false, rightOpen: false })
+    },
+    [activeKey, narrow, setPrefs],
+  )
+
+  const openTitle = useCallback(
+    (title: string) => {
+      const label = cleanKeyword(title)
+      if (!keywordKey(label)) return
+      const id = keywordId(label)
+      if (model.byId.has(id)) {
+        open({ kind: 'note', id })
+        return
+      }
+      void run(async () => {
+        const made = await store.addKeyword(user, label, { asThrower: true })
+        open({ kind: 'note', id: made })
+      }, '던졌어요')
+    },
+    [model, open, run, store, user],
+  )
+
+  const closeTab = (key: string) => {
+    if (key === 'graph') return
+    const i = tabs.findIndex((t) => t.key === key)
+    const next = tabs.filter((t) => t.key !== key)
+    setTabs(next)
+    if (key === activeKey) setActiveKey((next[i - 1] ?? next[0] ?? GRAPH_TAB).key)
+  }
+
+  // ⌘O·⌘K 노트 찾기, ⌘W 탭 닫기는 브라우저와 겹치므로 쓰지 않는다
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'o' || e.key === 'k')) {
+        e.preventDefault()
+        setQuick(true)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const ws: WorkspaceValue = {
+    store,
+    user,
+    model,
+    selectedId,
+    select: setSelectedId,
+    open,
+    openTitle,
+    run,
+    say,
+    filters: prefs.filters,
+    setFilters: (filters) => setPrefs({ filters }),
+    highlight: highlight?.ids ?? null,
+    setHighlight: setHighlightState,
+    openQuick: () => setQuick(true),
+  }
+
+  // 사이드바가 따라가는 노트: 열린 노트 탭, 그래프에서는 고른 노트
+  const currentId = active.kind === 'note' ? active.id : active.kind === 'graph' ? selectedId : null
+  const journal = active.kind === 'journal' ? (model.journalById.get(journalId(active.date, active.uid)) ?? null) : null
+
+  const left = (
+    <LeftSidebar
+      currentId={currentId}
+      localOpen={prefs.localOpen}
+      localDepth={prefs.localDepth}
+      onLocalOpen={(localOpen) => setPrefs({ localOpen })}
+      onLocalDepth={(localDepth) => setPrefs({ localDepth })}
+    />
+  )
+  const right = <RightSidebar noteId={currentId} journal={journal} />
+
+  return (
+    <WorkspaceContext.Provider value={ws}>
+      <div className="flex h-dvh flex-col overflow-hidden bg-app text-ink">
+        <div className="flex min-h-0 flex-1">
+          <Ribbon activeKind={active.kind} onNewNote={() => setNewNote(true)} />
+
+          {!narrow && prefs.leftOpen && (
+            <>
+              <aside aria-label="노트 목록" className="shrink-0 overflow-hidden border-r border-line" style={{ width: prefs.leftWidth }}>
+                {left}
+              </aside>
+              <Resizer side="left" width={prefs.leftWidth} defaultWidth={260} onWidth={(leftWidth) => setPrefs({ leftWidth })} className="-ml-1" />
+            </>
+          )}
+
+          <main className="flex min-w-0 flex-1 flex-col">
+            <TabBar
+              tabs={tabs}
+              activeKey={active.key}
+              onActivate={setActiveKey}
+              onClose={closeTab}
+              leftOpen={prefs.leftOpen}
+              rightOpen={prefs.rightOpen}
+              onToggleLeft={() => setPrefs({ leftOpen: !prefs.leftOpen, ...(narrow ? { rightOpen: false } : {}) })}
+              onToggleRight={() => setPrefs({ rightOpen: !prefs.rightOpen, ...(narrow ? { leftOpen: false } : {}) })}
+            />
+            <div className="relative min-h-0 flex-1 bg-surface">
+              {/* 그래프는 탭을 옮겨도 위치를 지키도록 숨기기만 한다 */}
+              <div className={cn('absolute inset-0', active.kind !== 'graph' && 'invisible')} aria-hidden={active.kind !== 'graph'}>
+                <GraphView highlightLabel={highlight?.label ?? null} />
+              </div>
+              {active.kind === 'note' && <div className="absolute inset-0"><NoteView id={active.id} /></div>}
+              {active.kind === 'structure' && <div className="absolute inset-0"><StructureView /></div>}
+              {active.kind === 'calendar' && <div className="absolute inset-0"><CalendarView /></div>}
+              {active.kind === 'journal' && <div className="absolute inset-0"><JournalView date={active.date} uid={active.uid} /></div>}
+            </div>
+          </main>
+
+          {!narrow && prefs.rightOpen && (
+            <>
+              <Resizer side="right" width={prefs.rightWidth} defaultWidth={300} onWidth={(rightWidth) => setPrefs({ rightWidth })} className="-mr-1" />
+              <aside aria-label="링크와 관계" className="shrink-0 overflow-hidden border-l border-line bg-surface" style={{ width: prefs.rightWidth }}>
+                {right}
+              </aside>
+            </>
+          )}
+        </div>
+        <StatusBar noteId={currentId} notice={notice} />
+
+        {/* 휴대폰: 사이드바는 위로 덮는 서랍 */}
+        {narrow && (prefs.leftOpen || prefs.rightOpen) && (
+          <div className="fixed inset-0 z-40 bg-black/20" onPointerDown={() => setPrefs({ leftOpen: false, rightOpen: false })} />
+        )}
+        {narrow && prefs.leftOpen && (
+          <aside aria-label="노트 목록" className="fixed inset-y-0 left-0 z-50 w-[min(20rem,86vw)] border-r border-line shadow-xl">
+            {left}
+          </aside>
+        )}
+        {narrow && prefs.rightOpen && (
+          <aside aria-label="링크와 관계" className="fixed inset-y-0 right-0 z-50 w-[min(21rem,88vw)] border-l border-line bg-surface shadow-xl">
+            {right}
+          </aside>
+        )}
+
+        {quick && <QuickSwitcher onClose={() => setQuick(false)} />}
+        {newNote && <NewNoteDialog onClose={() => setNewNote(false)} />}
+
+        {toast && (
+          <div
+            key={toast.id}
+            role={toast.tone === 'error' ? 'alert' : 'status'}
+            className={cn(
+              'fixed bottom-10 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border bg-raised px-4 py-2 text-sm shadow-[0_8px_24px_rgb(40_30_20/0.14)]',
+              toast.tone === 'error' ? 'border-danger/50 text-danger' : 'border-line text-ink',
+            )}
+          >
+            {toast.text}
+          </div>
+        )}
+      </div>
+    </WorkspaceContext.Provider>
+  )
+}

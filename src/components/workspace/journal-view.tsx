@@ -1,0 +1,166 @@
+'use client'
+
+import { ChevronLeft, ChevronRight, Clock, MapPin, Pencil, BookOpen } from 'lucide-react'
+import { useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { addDays, journalId, todayKey, weekday } from '@/lib/dates'
+import { byTime, timeLabel } from '@/lib/events'
+import { BODY_MAX } from '@/lib/keyword'
+import { formatWhen } from '@/lib/misc'
+import { cn } from '@/lib/utils'
+import { useWs } from './context'
+import { LinkEditor } from './link-editor'
+import { Markdown } from './markdown'
+
+const TEMPLATE = ['## 오늘 한 훈련', '- ', '', '## 알아챈 것', '- ', '', '## 다음에 해 볼 것', '- '].join('\n')
+
+/** 훈련 일지 탭: 하루에 한 사람당 한 편. 내 일지만 고칠 수 있다 */
+export function JournalView({ date, uid }: { date: string; uid: string }) {
+  const ws = useWs()
+  const j = ws.model.journalById.get(journalId(date, uid))
+  // 날짜나 사람이 바뀌면 편집 상태를 새로
+  return <JournalBody key={`${date}__${uid}__${j ? 'y' : 'n'}`} date={date} uid={uid} />
+}
+
+function JournalBody({ date, uid }: { date: string; uid: string }) {
+  const ws = useWs()
+  const j = ws.model.journalById.get(journalId(date, uid))
+  const mine = uid === ws.user.uid
+  const [editing, setEditing] = useState(mine && !j)
+  const [draft, setDraft] = useState(j?.body ?? TEMPLATE)
+  const events = ws.model.events.filter((e) => e.date === date).sort(byTime)
+  const sameDay = ws.model.journals.filter((x) => x.date === date)
+  const author = j?.createdBy.name ?? ws.model.people.find((p) => p.uid === uid)?.name ?? ''
+  const today = todayKey()
+
+  const save = async () => {
+    const body = draft.trim() === TEMPLATE.trim() ? '' : draft
+    if (!j && !body.trim()) {
+      setEditing(false)
+      return
+    }
+    const ok = await ws.run(() => ws.store.saveJournal(ws.user, date, body), body.trim() ? '일지를 저장했어요' : '일지를 지웠어요')
+    if (ok) setEditing(false)
+  }
+
+  return (
+    <article className="thin-scroll h-full overflow-y-auto">
+      <div className="max-w-[46rem] px-6 pb-24 pt-6 md:px-12">
+        <div className="flex items-center gap-1 text-[13px] text-ink-3">
+          <span className="mr-1">훈련 일지</span>
+          <Button size="icon" variant="ghost" className="size-7" aria-label="전날" onClick={() => ws.open({ kind: 'journal', date: addDays(date, -1), uid })}>
+            <ChevronLeft />
+          </Button>
+          <Button size="icon" variant="ghost" className="size-7" aria-label="다음 날" onClick={() => ws.open({ kind: 'journal', date: addDays(date, 1), uid })}>
+            <ChevronRight />
+          </Button>
+          {date !== today && (
+            <Button size="sm" variant="ghost" onClick={() => ws.open({ kind: 'journal', date: today, uid })}>
+              오늘
+            </Button>
+          )}
+          <span className="flex-1" />
+          {mine && j && (
+            editing ? (
+              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                <BookOpen /> 읽기
+              </Button>
+            ) : (
+              <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+                <Pencil /> 고치기
+              </Button>
+            )
+          )}
+        </div>
+
+        <h1 className="mt-3 text-[28px] font-bold leading-tight text-ink">
+          {Number(date.slice(5, 7))}월 {Number(date.slice(8))}일 ({weekday(date)})
+        </h1>
+        <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-2">
+          <span className="size-2 rounded-full" style={{ background: ws.model.colorOf(uid) }} />
+          {mine ? '내 일지' : `${author}님 일지`}
+          {j && <span className="text-ink-3">· {formatWhen(j.updatedAt)}에 저장</span>}
+        </p>
+
+        {/* 같은 날 다른 사람 일지 */}
+        {(sameDay.length > 1 || (sameDay.length === 1 && sameDay[0].createdBy.uid !== uid) || !mine) && (
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {[...new Map([...sameDay.map((x) => [x.createdBy.uid, x.createdBy.name] as const), [ws.user.uid, '나'] as const]).entries()].map(([u, name]) => (
+              <button
+                key={u}
+                type="button"
+                aria-pressed={u === uid}
+                onClick={() => ws.open({ kind: 'journal', date, uid: u })}
+                className={cn(
+                  'flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[13px]',
+                  u === uid ? 'border-accent bg-accent-soft font-semibold text-accent' : 'border-line bg-raised text-ink-2 hover:text-ink',
+                )}
+              >
+                <span className="size-1.5 rounded-full" style={{ background: ws.model.colorOf(u) }} />
+                {u === ws.user.uid ? '나' : name}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {events.length > 0 && (
+          <section aria-label="이날 일정" className="mt-5 rounded-lg border border-line bg-raised px-3.5 py-2.5">
+            <p className="text-xs font-semibold text-ink-3">이날 일정</p>
+            <ul className="mt-1 space-y-0.5 text-sm">
+              {events.map((e) => (
+                <li key={e.id} className="flex flex-wrap items-center gap-x-3">
+                  <span className="font-medium text-ink">{e.title}</span>
+                  <span className="flex items-center gap-1 text-[13px] text-ink-2">
+                    <Clock className="size-3.5 text-ink-3" strokeWidth={1.75} aria-hidden />
+                    {timeLabel(e)}
+                  </span>
+                  {e.place && (
+                    <span className="flex items-center gap-1 text-[13px] text-ink-2">
+                      <MapPin className="size-3.5 text-ink-3" strokeWidth={1.75} aria-hidden />
+                      {e.place}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <div className="mt-6">
+          {editing ? (
+            <>
+              <LinkEditor
+                value={draft}
+                onChange={setDraft}
+                onSave={() => void save()}
+                onCancel={() => setEditing(false)}
+                maxLength={BODY_MAX}
+                label={`${date} 훈련 일지`}
+                placeholder="오늘 훈련에서 한 것, 알아챈 것을 적어 보세요. [[개념]]을 적으면 그 노트와 이어져요."
+              />
+              <div className="sticky bottom-3 mt-3 flex items-center gap-2 rounded-lg border border-line bg-raised/95 p-2 shadow-sm backdrop-blur">
+                <Button size="sm" onClick={() => void save()}>
+                  저장
+                </Button>
+                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+                  그만두기
+                </Button>
+                <span className="ml-auto pr-1 text-xs text-ink-3">[[ 로 개념 링크 · ⌘S 저장 · 다 지우고 저장하면 일지가 지워져요</span>
+              </div>
+            </>
+          ) : j ? (
+            <div onDoubleClick={() => mine && setEditing(true)}>
+              <Markdown text={j.body} exists={(x) => ws.model.byId.has(x)} onLink={(t) => ws.openTitle(t)} />
+            </div>
+          ) : mine ? (
+            <button type="button" onClick={() => setEditing(true)} className="w-full rounded-lg border border-dashed border-line-strong px-4 py-6 text-left text-sm text-ink-2 hover:bg-hover">
+              이날 일지가 아직 없어요. 눌러서 써 보세요.
+            </button>
+          ) : (
+            <p className="text-sm text-ink-2">{author || '이 사람'}님은 이날 일지를 쓰지 않았어요.</p>
+          )}
+        </div>
+      </div>
+    </article>
+  )
+}

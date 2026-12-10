@@ -24,7 +24,9 @@ import {
 } from 'firebase/firestore'
 import { BODY_MAX, THOUGHT_MAX, cleanKeyword, keywordId, keywordKey, linkId, orderPair } from '../keyword'
 import { RELATIONS, toRelation } from '../relations'
-import type { Fragment, Link, Person } from '../types'
+import { journalId } from '../dates'
+import { cleanEvent } from '../events'
+import type { CalEvent, Fragment, Journal, Link, Person } from '../types'
 import type { MapStore } from './types'
 
 /*
@@ -36,6 +38,8 @@ import type { MapStore } from './types'
  *   fragments/{id}    조각. 키워드(개념 노트)는 id가 "k:정리된키워드"라서 같은 키워드는 한 문서로 모인다
  *                     개념 노트는 body(본문)와 updatedBy(마지막으로 고친 사람)를 가진다
  *   links/{id}        연결. id = "작은id__큰id__이은사람uid". rel(관계 종류), from(화살표 시작)
+ *   events/{id}       공유 캘린더 일정 { date, start, end, title, place, memo, createdBy, createdAt }
+ *   journals/{id}     훈련 일지. id = "YYYY-MM-DD__uid" { date, body, createdBy, createdAt, updatedAt }
  */
 
 const toMs = (v: unknown) =>
@@ -56,6 +60,33 @@ function toFragment(d: QueryDocumentSnapshot<DocumentData>): Fragment {
     throwers: v.throwers ?? {},
     body: typeof v.body === 'string' ? v.body : '',
     updatedBy: v.updatedBy ?? null,
+  }
+}
+
+function toEvent(d: QueryDocumentSnapshot<DocumentData>): CalEvent {
+  const v = d.data({ serverTimestamps: 'estimate' })
+  return {
+    id: d.id,
+    date: String(v.date ?? ''),
+    start: typeof v.start === 'string' ? v.start : null,
+    end: typeof v.end === 'string' ? v.end : null,
+    title: String(v.title ?? ''),
+    place: String(v.place ?? ''),
+    memo: String(v.memo ?? ''),
+    createdBy: v.createdBy ?? UNKNOWN,
+    createdAt: toMs(v.createdAt),
+  }
+}
+
+function toJournal(d: QueryDocumentSnapshot<DocumentData>): Journal {
+  const v = d.data({ serverTimestamps: 'estimate' })
+  return {
+    id: d.id,
+    date: String(v.date ?? d.id.split('__')[0]),
+    body: String(v.body ?? ''),
+    createdBy: v.createdBy ?? UNKNOWN,
+    createdAt: toMs(v.createdAt),
+    updatedAt: toMs(v.updatedAt),
   }
 }
 
@@ -81,6 +112,8 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
 
   const fragmentsCol = collection(db, 'spaces', spaceId, 'fragments')
   const linksCol = collection(db, 'spaces', spaceId, 'links')
+  const eventsCol = collection(db, 'spaces', spaceId, 'events')
+  const journalsCol = collection(db, 'spaces', spaceId, 'journals')
   const memberRef = (uid: string) => doc(db, 'spaces', spaceId, 'members', uid)
 
   // 조각을 지울 때 내가 이은 선을 찾기 위해 마지막으로 받은 연결 목록을 들고 있는다
@@ -122,9 +155,27 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
     watchMap(cb, onError) {
       let fragments: Fragment[] | null = null
       let links: Link[] | null = null
+      let events: CalEvent[] | null = null
+      let journals: Journal[] | null = null
       const push = () => {
-        if (fragments && links) cb({ fragments, links })
+        if (fragments && links && events && journals) cb({ fragments, links, events, journals })
       }
+      const stopEvents = onSnapshot(
+        eventsCol,
+        (s) => {
+          events = s.docs.map(toEvent)
+          push()
+        },
+        onError,
+      )
+      const stopJournals = onSnapshot(
+        journalsCol,
+        (s) => {
+          journals = s.docs.map(toJournal)
+          push()
+        },
+        onError,
+      )
       const stopFragments = onSnapshot(
         fragmentsCol,
         (s) => {
@@ -145,6 +196,8 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
       return () => {
         stopFragments()
         stopLinks()
+        stopEvents()
+        stopJournals()
       }
     },
 
@@ -222,6 +275,34 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
       const link = latestLinks.find((l) => l.id === id)
       if (link && link.createdBy.uid !== user.uid) throw new Error('내가 이은 선만 끊을 수 있어요.')
       await deleteDoc(doc(linksCol, id))
+    },
+
+    async addEvent(user, input) {
+      const ref = doc(eventsCol)
+      await setDoc(ref, { ...cleanEvent(input), createdBy: user, createdAt: serverTimestamp() })
+      return ref.id
+    },
+
+    async updateEvent(_user, id, input) {
+      await updateDoc(doc(eventsCol, id), { ...cleanEvent(input) })
+    },
+
+    async removeEvent(_user, id) {
+      await deleteDoc(doc(eventsCol, id))
+    },
+
+    async saveJournal(user, date, raw) {
+      const ref = doc(journalsCol, journalId(date, user.uid))
+      const body = raw.slice(0, BODY_MAX)
+      if (!body.trim()) {
+        await deleteDoc(ref)
+        return
+      }
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref)
+        if (snap.exists()) tx.update(ref, { body, updatedAt: serverTimestamp() })
+        else tx.set(ref, { date, body, createdBy: user, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+      })
     },
 
     async removeFragment(user, id) {

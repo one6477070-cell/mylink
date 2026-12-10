@@ -74,6 +74,33 @@ service cloud.firestore {
         allow delete: if isMember(spaceId) && ownedByMe();
       }
 
+      // 공유 캘린더: 누구나 올리고, 올린 사람만 고치고 지운다
+      function validEvent() {
+        let d = request.resource.data;
+        return d.title is string && d.title.size() > 0 && d.title.size() <= 60
+          && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.place is string && d.place.size() <= 60
+          && d.memo is string && d.memo.size() <= 500;
+      }
+      match /events/{eventId} {
+        allow read: if isMember(spaceId);
+        allow create: if isMember(spaceId) && writtenByMe() && validEvent();
+        allow update: if isMember(spaceId) && ownedByMe() && writtenByMe() && validEvent();
+        allow delete: if isMember(spaceId) && ownedByMe();
+      }
+
+      // 훈련 일지: id = 날짜__uid. 쓰기는 본인만, 읽기는 스터디원 모두
+      match /journals/{journalId} {
+        allow read: if isMember(spaceId);
+        allow create: if isMember(spaceId) && writtenByMe()
+          && journalId == request.resource.data.date + '__' + request.auth.uid
+          && request.resource.data.body is string
+          && request.resource.data.body.size() <= 5000;
+        allow update: if isMember(spaceId) && ownedByMe()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'updatedAt'])
+          && request.resource.data.body.size() <= 5000;
+        allow delete: if isMember(spaceId) && ownedByMe();
+      }
     }
   }
 }

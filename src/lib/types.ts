@@ -51,7 +51,39 @@ export type Link = {
   from: string | null
 }
 
+/** 스터디 공유 캘린더의 일정. 누구나 올리고, 올린 사람만 고치고 지운다 */
+export type CalEvent = {
+  id: string
+  /** 'YYYY-MM-DD' (서울 시간 기준 날짜) */
+  date: string
+  /** 'HH:MM' 또는 하루 종일이면 null */
+  start: string | null
+  end: string | null
+  title: string
+  place: string
+  memo: string
+  createdBy: Person
+  createdAt: number
+}
+
+export type EventInput = Pick<CalEvent, 'date' | 'start' | 'end' | 'title' | 'place' | 'memo'>
+
+/**
+ * 훈련 일지(데일리 노트): 하루에 한 사람당 하나. id = 날짜__uid
+ * 쓰기는 본인만, 읽기는 스터디원 모두. 본문의 [[개념]]은 그 노트의 백링크로 쌓인다
+ */
+export type Journal = {
+  id: string
+  date: string
+  body: string
+  createdBy: Person
+  createdAt: number
+  updatedAt: number
+}
+
 export type MapData = {
   fragments: Fragment[]
   links: Link[]
+  events: CalEvent[]
+  journals: Journal[]
 }

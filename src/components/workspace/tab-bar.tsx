@@ -1,0 +1,105 @@
+'use client'
+
+import { CalendarDays, FileText, Network, NotebookPen, PanelLeft, PanelRight, StickyNote, Waypoints, X, type LucideIcon } from 'lucide-react'
+import { fragmentLabel } from '@/lib/graph'
+import { cn } from '@/lib/utils'
+import { useWs, type Tab } from './context'
+
+export function tabTitle(t: Tab, ws: ReturnType<typeof useWs>): { title: string; icon: LucideIcon } {
+  if (t.kind === 'graph') return { title: '그래프 뷰', icon: Waypoints }
+  if (t.kind === 'structure') return { title: '구조 보기', icon: Network }
+  if (t.kind === 'calendar') return { title: '캘린더', icon: CalendarDays }
+  if (t.kind === 'journal') {
+    const who = t.uid === ws.user.uid ? '내 일지' : `${ws.model.people.find((p) => p.uid === t.uid)?.name ?? ''} 일지`
+    return { title: `${t.date.slice(5).replace('-', '.')} ${who}`, icon: NotebookPen }
+  }
+  const f = ws.model.byId.get(t.id)
+  return { title: f ? fragmentLabel(f, 24) : '지워진 노트', icon: f?.kind === 'thought' ? StickyNote : FileText }
+}
+
+export function TabBar({
+  tabs,
+  activeKey,
+  onActivate,
+  onClose,
+  leftOpen,
+  rightOpen,
+  onToggleLeft,
+  onToggleRight,
+}: {
+  tabs: Tab[]
+  activeKey: string
+  onActivate: (key: string) => void
+  onClose: (key: string) => void
+  leftOpen: boolean
+  rightOpen: boolean
+  onToggleLeft: () => void
+  onToggleRight: () => void
+}) {
+  const ws = useWs()
+  return (
+    <div className="flex h-10 shrink-0 items-end gap-1 border-b border-line bg-app pl-1.5 pr-1.5">
+      <button
+        type="button"
+        onClick={onToggleLeft}
+        aria-label={leftOpen ? '왼쪽 사이드바 닫기' : '왼쪽 사이드바 열기'}
+        aria-pressed={leftOpen}
+        title={leftOpen ? '왼쪽 사이드바 닫기' : '왼쪽 사이드바 열기'}
+        className="mb-1 flex size-8 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-hover hover:text-ink"
+      >
+        <PanelLeft className="size-[18px]" strokeWidth={1.75} />
+      </button>
+      <div role="tablist" aria-label="열린 탭" className="thin-scroll flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto">
+        {tabs.map((t) => {
+          const { title, icon: Icon } = tabTitle(t, ws)
+          const active = t.key === activeKey
+          return (
+            <div
+              key={t.key}
+              className={cn(
+                'group flex h-8 min-w-0 max-w-[13rem] shrink-0 items-center rounded-t-md pl-2.5 pr-1 text-[13px]',
+                active ? 'bg-surface text-ink shadow-[0_-1px_0_var(--line),1px_0_0_var(--line),-1px_0_0_var(--line)]' : 'text-ink-2 hover:bg-hover',
+              )}
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => onActivate(t.key)}
+                onAuxClick={(e) => {
+                  if (e.button === 1 && t.kind !== 'graph') onClose(t.key)
+                }}
+                className="flex min-w-0 items-center gap-1.5 outline-none"
+              >
+                <Icon className={cn('size-3.5 shrink-0', active ? 'text-accent' : 'text-ink-3')} strokeWidth={1.75} aria-hidden />
+                <span className="truncate">{title}</span>
+              </button>
+              {t.kind !== 'graph' ? (
+                <button
+                  type="button"
+                  onClick={() => onClose(t.key)}
+                  aria-label={`${title} 탭 닫기`}
+                  className={cn('ml-1 flex size-5 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-hover hover:text-ink', !active && 'opacity-0 group-hover:opacity-100')}
+                >
+                  <X className="size-3.5" strokeWidth={1.75} />
+                </button>
+              ) : (
+                <span className="w-1.5" />
+              )}
+            </div>
+          )
+        })}
+      </div>
+      <button
+        type="button"
+        onClick={onToggleRight}
+        aria-label={rightOpen ? '오른쪽 사이드바 닫기' : '오른쪽 사이드바 열기'}
+        aria-pressed={rightOpen}
+        title={rightOpen ? '오른쪽 사이드바 닫기' : '오른쪽 사이드바 열기'}
+        className="mb-1 flex size-8 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-hover hover:text-ink"
+      >
+        <PanelRight className="size-[18px]" strokeWidth={1.75} />
+      </button>
+    </div>
+  )
+}

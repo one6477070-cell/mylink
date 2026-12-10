@@ -7,7 +7,7 @@ import { getStore } from '@/lib/store'
 import type { MapStore } from '@/lib/store/types'
 import type { MapData, Person } from '@/lib/types'
 import { FullscreenMessage, JoinGate, SignInGate } from './gates'
-import MapView from './map-view'
+import { Workspace } from '@/components/workspace/workspace'
 
 /**
  * 지도에 들어가는 순서: 저장소 준비 → 로그인 → 멤버 확인(초대 코드) → 지도 받기.
@@ -86,5 +86,5 @@ export default function MapScreen({ demo }: { demo: boolean }) {
       ? '아직 Firebase를 연결하지 않아서 체험 모드로 열렸어요. 이 브라우저에만 저장되고, 다른 사람은 볼 수 없어요.'
       : undefined
 
-  return <MapView store={store} user={user} data={map.data} notice={notice} />
+  return <Workspace store={store} user={user} data={map.data} notice={notice} />
 }

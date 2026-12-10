@@ -1,17 +1,21 @@
 import { BODY_MAX, THOUGHT_MAX, cleanKeyword, keywordId, keywordKey, linkId, orderPair } from '../keyword'
 import { RELATIONS } from '../relations'
+import { journalId } from '../dates'
+import { cleanEvent } from '../events'
 import { newId } from '../misc'
-import type { Fragment, MapData } from '../types'
+import type { CalEvent, Fragment, Journal, MapData } from '../types'
 import { DEMO_USER, createSeed, type DemoState } from './seed'
 import type { MapStore } from './types'
 
-// v2: 연기론 스터디 예시 + 노트 본문·관계 종류
-const STORAGE_KEY = 'yeongyeol-jido:demo:v2'
+// v3: 연기론 스터디 예시 + 노트 본문·관계 종류 + 캘린더·일지
+const STORAGE_KEY = 'yeongyeol-jido:demo:v3'
 
 function load(): DemoState | null {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    return raw ? (JSON.parse(raw) as DemoState) : null
+    if (!raw) return null
+    const v = JSON.parse(raw) as Partial<DemoState>
+    return { fragments: v.fragments ?? {}, links: v.links ?? {}, events: v.events ?? {}, journals: v.journals ?? {} }
   } catch {
     return null
   }
@@ -25,6 +29,8 @@ export function createDemoStore(): MapStore {
   const snapshot = (): MapData => ({
     fragments: Object.values(state.fragments),
     links: Object.values(state.links),
+    events: Object.values(state.events),
+    journals: Object.values(state.journals),
   })
   const emit = () => {
     const data = snapshot()
@@ -165,8 +171,50 @@ export function createDemoStore(): MapStore {
       commit({ ...state, fragments, links })
     },
 
+    async addEvent(user, input) {
+      const id = newId('e:')
+      const ev: CalEvent = { ...cleanEvent(input), id, createdBy: user, createdAt: Date.now() }
+      commit({ ...state, events: { ...state.events, [id]: ev } })
+      return id
+    },
+
+    async updateEvent(user, id, input) {
+      const ev = state.events[id]
+      if (!ev) throw new Error('일정을 찾지 못했어요.')
+      if (ev.createdBy.uid !== user.uid) throw new Error('내가 올린 일정만 고칠 수 있어요.')
+      commit({ ...state, events: { ...state.events, [id]: { ...ev, ...cleanEvent(input) } } })
+    },
+
+    async removeEvent(user, id) {
+      const ev = state.events[id]
+      if (!ev) return
+      if (ev.createdBy.uid !== user.uid) throw new Error('내가 올린 일정만 지울 수 있어요.')
+      const events = { ...state.events }
+      delete events[id]
+      commit({ ...state, events })
+    },
+
+    async saveJournal(user, date, raw) {
+      const id = journalId(date, user.uid)
+      const body = raw.slice(0, BODY_MAX)
+      const journals = { ...state.journals }
+      if (!body.trim()) delete journals[id]
+      else {
+        const now = Date.now()
+        const old = journals[id]
+        const j: Journal = { id, date, body, createdBy: user, createdAt: old?.createdAt ?? now, updatedAt: now }
+        journals[id] = j
+      }
+      commit({ ...state, journals })
+    },
+
     resetDemo() {
       commit(createSeed())
     },
+
+    clearDemo() {
+      commit({ fragments: {}, links: {}, events: {}, journals: {} })
+    },
   }
 }
+

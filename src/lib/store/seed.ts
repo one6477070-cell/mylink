@@ -1,6 +1,7 @@
 import { keywordId, keywordKey, linkId, orderPair } from '../keyword'
 import { RELATIONS } from '../relations'
-import type { Fragment, Link, Person, Relation } from '../types'
+import { addDays, dateKey, journalId } from '../dates'
+import type { CalEvent, Fragment, Journal, Link, Person, Relation } from '../types'
 
 /** 체험 모드에서 '나' */
 export const DEMO_USER: Person = { uid: 'demo-me', name: '나' }
@@ -12,6 +13,8 @@ const SEOA: Person = { uid: 'demo-seoa', name: '서아' }
 export type DemoState = {
   fragments: Record<string, Fragment>
   links: Record<string, Link>
+  events: Record<string, CalEvent>
+  journals: Record<string, Journal>
 }
 
 /**
@@ -136,5 +139,42 @@ export function createSeed(now = Date.now()): DemoState {
   relate(m2, repetition, 'related', HANEUL, 20)
 
 
-  return { fragments, links }
+  // 공유 캘린더와 훈련 일지: 오늘을 기준으로
+  const today = dateKey(new Date(now))
+  const events: Record<string, CalEvent> = {}
+  const journals: Record<string, Journal> = {}
+  const event = (id: string, offset: number, start: string | null, end: string | null, title: string, place: string, by: Person) => {
+    events[id] = { id, date: addDays(today, offset), start, end, title, place, memo: '', createdBy: by, createdAt: now - 50 * hour }
+  }
+  const journal = (offset: number, by: Person, body: string) => {
+    const date = addDays(today, offset)
+    const id = journalId(date, by.uid)
+    const at = now - (-offset * 24 + 2) * hour
+    journals[id] = { id, date, body, createdBy: by, createdAt: at, updatedAt: at }
+  }
+  event('e:seed-study', 0, '19:00', '21:00', '연기론 스터디 3회: 마이스너', '연습실 B', HANEUL)
+  event('e:seed-class', -1, '14:30', '17:20', '연기 수업: 장면 발표', '201호', SEOA)
+  event('e:seed-workshop', 2, '20:00', '23:00', '워크숍 연습', '소극장', DOYUN)
+  event('e:seed-reading', 7, null, null, '다음 발제: 미하일 체호프', '', DOYUN)
+  journal(-1, SEOA, [
+    '## 오늘의 훈련',
+    '- 장면 발표 전에 [[반복 연습]] 10분',
+    '- 상대 대사를 듣기 전에 반응을 정해 두는 버릇이 또 나왔다',
+    '',
+    '## 포착: 아이디어 / 피드백 / 직관',
+    '> 교수님: 듣는 척이 아니라 정말 들어야 다음 말이 나온다',
+    '',
+    '## 연결한 개념',
+    '[[마이스너 테크닉]] #장면연습',
+  ].join('\n'))
+  journal(-1, HANEUL, [
+    '## 오늘의 훈련',
+    '- [[신체적 행동법]]으로 독백 동선만 먼저 정리',
+    '- 감정을 먼저 만들지 않으니 오히려 덜 막혔다',
+    '',
+    '## 연결한 개념',
+    '[[스타니슬랍스키 시스템]] #독백',
+  ].join('\n'))
+
+  return { fragments, links, events, journals }
 }
