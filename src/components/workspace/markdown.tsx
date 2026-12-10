@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 
 /*
  * 노트 본문 읽기 모드: 옵시디언에서 자주 쓰는 마크다운만 그린다.
- * 제목(#), 목록(- 1.), 인용(>), 구분선(---), **굵게**, *기울임*, `코드`, [[링크]], #태그
+ * 제목(#), 목록(- 1.), 인용(>), 구분선(---), **굵게**, *기울임*, `코드`, ==형광펜==, [[링크]], #태그
  * HTML은 그리지 않는다 (글자 그대로 보인다).
  */
 
@@ -75,7 +75,7 @@ function parseBlocks(text: string): Block[] {
   return blocks
 }
 
-const INLINE = /\[\[([^[\]\n]+)\]\]|\*\*([^*\n]+)\*\*|`([^`\n]+)`|\*([^*\n]+)\*|(^|[\s(])#([\p{L}\p{N}_/-]*[\p{L}_][\p{L}\p{N}_/-]*)/gu
+const INLINE = /\[\[([^[\]\n]+)\]\]|\*\*([^*\n]+)\*\*|`([^`\n]+)`|\*([^*\n]+)\*|(^|[\s(])#([\p{L}\p{N}_/-]*[\p{L}_][\p{L}\p{N}_/-]*)|==([^=\n]+)==/gu
 
 function Inline({ text, exists, onLink, onTag }: Props): ReactNode {
   const out: ReactNode[] = []
@@ -112,6 +112,14 @@ function Inline({ text, exists, onLink, onTag }: Props): ReactNode {
     } else if (m[2]) out.push(<strong key={k++}>{m[2]}</strong>)
     else if (m[3]) out.push(<code key={k++}>{m[3]}</code>)
     else if (m[4]) out.push(<em key={k++}>{m[4]}</em>)
+    else if (m[7]) {
+      // 옵시디언의 ==형광펜==
+      out.push(
+        <mark key={k++}>
+          <Inline text={m[7]} exists={exists} onLink={onLink} onTag={onTag} />
+        </mark>,
+      )
+    }
     else if (m[6]) {
       out.push(
         <button

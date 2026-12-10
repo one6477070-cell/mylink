@@ -101,6 +101,7 @@
 .prose-note hr { margin: 1.2em 0; border: 0; border-top: 1px solid var(--line); }
 .prose-note code { font-size: 0.9em; padding: 0.1em 0.35em; border-radius: 4px; background: var(--hover); }
 .prose-note strong { font-weight: 650; }
+.prose-note mark { background: #f3e3a6; color: inherit; padding: 0 0.15em; border-radius: 3px; }
 
 /* 그래프 위 툴팁 (force-graph) */
 .float-tooltip-kap {
