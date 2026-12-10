@@ -2,8 +2,9 @@ import { BODY_MAX, THOUGHT_MAX, cleanKeyword, keywordId, keywordKey, linkId, ord
 import { RELATIONS } from '../relations'
 import { journalId } from '../dates'
 import { cleanEvent } from '../events'
+import { cleanFeedback, cleanPost, cleanProfile } from '../entries'
 import { newId } from '../misc'
-import type { CalEvent, Fragment, Journal, MapData } from '../types'
+import type { CalEvent, Feedback, Fragment, Journal, MapData, Post } from '../types'
 import { DEMO_USER, createSeed, type DemoState } from './seed'
 import type { MapStore } from './types'
 
@@ -15,7 +16,16 @@ function load(): DemoState | null {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (!raw) return null
     const v = JSON.parse(raw) as Partial<DemoState>
-    return { fragments: v.fragments ?? {}, links: v.links ?? {}, events: v.events ?? {}, journals: v.journals ?? {} }
+    return {
+      fragments: v.fragments ?? {},
+      links: v.links ?? {},
+      events: v.events ?? {},
+      journals: v.journals ?? {},
+      feedback: v.feedback ?? {},
+      posts: v.posts ?? {},
+      profiles: v.profiles ?? {},
+      manual: v.manual ?? null,
+    }
   } catch {
     return null
   }
@@ -31,6 +41,11 @@ export function createDemoStore(): MapStore {
     links: Object.values(state.links),
     events: Object.values(state.events),
     journals: Object.values(state.journals),
+    feedback: Object.values(state.feedback),
+    posts: Object.values(state.posts),
+    profiles: Object.values(state.profiles),
+    manual: state.manual,
+    members: [],
   })
   const emit = () => {
     const data = snapshot()
@@ -208,12 +223,69 @@ export function createDemoStore(): MapStore {
       commit({ ...state, journals })
     },
 
+    async addFeedback(user, input) {
+      const id = newId('f:')
+      const now = Date.now()
+      const f: Feedback = { ...cleanFeedback(input), id, createdBy: user, createdAt: now, updatedAt: now }
+      commit({ ...state, feedback: { ...state.feedback, [id]: f } })
+      return id
+    },
+
+    async updateFeedback(user, id, input) {
+      const f = state.feedback[id]
+      if (!f) throw new Error('피드백을 찾지 못했어요.')
+      if (f.createdBy.uid !== user.uid) throw new Error('내가 쓴 피드백만 고칠 수 있어요.')
+      commit({ ...state, feedback: { ...state.feedback, [id]: { ...f, ...cleanFeedback(input), updatedAt: Date.now() } } })
+    },
+
+    async removeFeedback(user, id) {
+      const f = state.feedback[id]
+      if (!f) return
+      if (f.createdBy.uid !== user.uid) throw new Error('내가 쓴 피드백만 지울 수 있어요.')
+      const feedback = { ...state.feedback }
+      delete feedback[id]
+      commit({ ...state, feedback })
+    },
+
+    async addPost(user, input) {
+      const id = newId('p:')
+      const now = Date.now()
+      const p: Post = { ...cleanPost(input), id, createdBy: user, createdAt: now, updatedAt: now }
+      commit({ ...state, posts: { ...state.posts, [id]: p } })
+      return id
+    },
+
+    async updatePost(user, id, input) {
+      const p = state.posts[id]
+      if (!p) throw new Error('글을 찾지 못했어요.')
+      if (p.createdBy.uid !== user.uid) throw new Error('내가 올린 글만 고칠 수 있어요.')
+      commit({ ...state, posts: { ...state.posts, [id]: { ...p, ...cleanPost(input), updatedAt: Date.now() } } })
+    },
+
+    async removePost(user, id) {
+      const p = state.posts[id]
+      if (!p) return
+      if (p.createdBy.uid !== user.uid) throw new Error('내가 올린 글만 지울 수 있어요.')
+      const posts = { ...state.posts }
+      delete posts[id]
+      commit({ ...state, posts })
+    },
+
+    async saveProfile(user, input) {
+      const p = { ...cleanProfile(input), uid: user.uid, name: user.name, updatedAt: Date.now() }
+      commit({ ...state, profiles: { ...state.profiles, [user.uid]: p } })
+    },
+
+    async saveManual(user, raw) {
+      commit({ ...state, manual: { body: raw.slice(0, BODY_MAX), updatedBy: user, updatedAt: Date.now() } })
+    },
+
     resetDemo() {
       commit(createSeed())
     },
 
     clearDemo() {
-      commit({ fragments: {}, links: {}, events: {}, journals: {} })
+      commit({ fragments: {}, links: {}, events: {}, journals: {}, feedback: {}, posts: {}, profiles: {}, manual: null })
     },
   }
 }

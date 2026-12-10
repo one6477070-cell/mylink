@@ -1,6 +1,6 @@
 import { PERSON_COLORS } from './colors'
 import { displayThought, findTags, findWikiLinks, keywordId } from './keyword'
-import type { CalEvent, Fragment, Journal, Link, MapData, Person } from './types'
+import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, MapData, Person, Post, Profile } from './types'
 
 /** 목록이나 안내 문구에 쓸 짧은 이름 */
 export function fragmentLabel(f: Fragment, max = 40): string {
@@ -8,8 +8,8 @@ export function fragmentLabel(f: Fragment, max = 40): string {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-/** 이 노트를 [[링크]]로 부른 곳: 다른 개념 노트, 또는 훈련 일지 */
-export type Backlink = { kind: 'note' | 'journal'; id: string }
+/** 이 노트를 [[링크]]로 부른 곳: 다른 개념 노트, 훈련 일지, 발제·담론, 피드백 */
+export type Backlink = { kind: 'note' | 'journal' | 'post' | 'feedback'; id: string }
 
 export type PersonInfo = Person & { color: string; firstAt: number }
 
@@ -39,6 +39,14 @@ export type MapModel = {
   journalById: Map<string, Journal>
   /** 이 노트 본문이 가리키는데 아직 없는 노트 (제목) */
   unresolved: Map<string, string[]>
+  /** 피드백: 최근 날짜가 먼저 */
+  feedback: Feedback[]
+  feedbackById: Map<string, Feedback>
+  /** 발제·담론: 최근 날짜가 먼저 */
+  posts: Post[]
+  postById: Map<string, Post>
+  profileOf: Map<string, Profile>
+  manual: Manual | null
 }
 
 export function buildModel(data: MapData): MapModel {
@@ -88,6 +96,17 @@ export function buildModel(data: MapData): MapModel {
     }
   }
   const events = [...(data.events ?? [])]
+  const feedback = [...(data.feedback ?? [])].sort((x, y) => y.date.localeCompare(x.date) || y.createdAt - x.createdAt)
+  const posts = [...(data.posts ?? [])].sort((x, y) => y.date.localeCompare(x.date) || y.createdAt - x.createdAt)
+  const profiles = data.profiles ?? []
+  const mentionIn = (body: string, from: Backlink) => {
+    for (const label of findWikiLinks(body)) {
+      const to = keywordId(label)
+      if (byId.has(to)) addBack(to, from)
+    }
+  }
+  for (const p of posts) mentionIn(p.body, { kind: 'post', id: p.id })
+  for (const x of feedback) mentionIn(x.body, { kind: 'feedback', id: x.id })
 
   // 사람별 색: 지도에 처음 나타난 순서대로 테이프 색을 나눠 준다
   const first = new Map<string, PersonInfo>()
@@ -104,6 +123,14 @@ export function buildModel(data: MapData): MapModel {
   for (const f of fragments) if (f.updatedBy) touch(f.updatedBy, f.updatedAt)
   for (const j of journals) touch(j.createdBy, j.createdAt)
   for (const e of events) touch(e.createdBy, e.createdAt)
+  for (const p of posts) touch(p.createdBy, p.createdAt)
+  for (const x of feedback) {
+    touch(x.createdBy, x.createdAt)
+    touch(x.to, x.createdAt + 1)
+  }
+  for (const p of profiles) touch({ uid: p.uid, name: p.name }, p.updatedAt)
+  // 아직 아무것도 쓰지 않은 멤버도 맨 뒤에 둔다
+  for (const m of data.members ?? []) touch(m, Number.MAX_SAFE_INTEGER)
   const people = [...first.values()]
     .sort((x, y) => x.firstAt - y.firstAt || x.uid.localeCompare(y.uid))
     .map((p, i) => ({ ...p, color: PERSON_COLORS[i % PERSON_COLORS.length] }))
@@ -124,6 +151,12 @@ export function buildModel(data: MapData): MapModel {
     events,
     journals,
     journalById: new Map(journals.map((j) => [j.id, j])),
+    feedback,
+    feedbackById: new Map(feedback.map((x) => [x.id, x])),
+    posts,
+    postById: new Map(posts.map((p) => [p.id, p])),
+    profileOf: new Map(profiles.map((p) => [p.uid, p])),
+    manual: data.manual ?? null,
   }
 }
 

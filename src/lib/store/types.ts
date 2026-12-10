@@ -1,4 +1,4 @@
-import type { EventInput, MapData, Person, Relation } from '../types'
+import type { EventInput, FeedbackInput, MapData, Person, PostInput, ProfileInput, Relation } from '../types'
 
 export type Unsubscribe = () => void
 
@@ -48,6 +48,22 @@ export interface MapStore {
 
   /** 훈련 일지. 그날 내 일지를 만들거나 고친다. 빈 글이면 지운다 */
   saveJournal(user: Person, date: string, body: string): Promise<void>
+
+  /** 피드백 보관함. 누구나 남기고, 쓴 사람만 고치고 지운다 */
+  addFeedback(user: Person, input: FeedbackInput): Promise<string>
+  updateFeedback(user: Person, id: string, input: FeedbackInput): Promise<void>
+  removeFeedback(user: Person, id: string): Promise<void>
+
+  /** 발제·담론 모음. 누구나 올리고, 올린 사람만 고치고 지운다 */
+  addPost(user: Person, input: PostInput): Promise<string>
+  updatePost(user: Person, id: string, input: PostInput): Promise<void>
+  removePost(user: Person, id: string): Promise<void>
+
+  /** 내 배우 페이지 저장 (본인 것만) */
+  saveProfile(user: Person, input: ProfileInput): Promise<void>
+
+  /** 스터디 매뉴얼 저장. 누구나 고친다 */
+  saveManual(user: Person, body: string): Promise<void>
 
   /** 체험 모드만: 예시를 지우고 빈 지도로 */
   clearDemo?(): void

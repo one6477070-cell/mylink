@@ -1,7 +1,7 @@
 import { keywordId, keywordKey, linkId, orderPair } from '../keyword'
 import { RELATIONS } from '../relations'
 import { addDays, dateKey, journalId } from '../dates'
-import type { CalEvent, Fragment, Journal, Link, Person, Relation } from '../types'
+import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, Person, Post, Profile, Relation } from '../types'
 
 /** 체험 모드에서 '나' */
 export const DEMO_USER: Person = { uid: 'demo-me', name: '나' }
@@ -15,6 +15,10 @@ export type DemoState = {
   links: Record<string, Link>
   events: Record<string, CalEvent>
   journals: Record<string, Journal>
+  feedback: Record<string, Feedback>
+  posts: Record<string, Post>
+  profiles: Record<string, Profile>
+  manual: Manual | null
 }
 
 /**
@@ -176,5 +180,61 @@ export function createSeed(now = Date.now()): DemoState {
     '[[스타니슬랍스키 시스템]] #독백',
   ].join('\n'))
 
-  return { fragments, links, events, journals }
+  // 피드백 보관함 예시: 어제 장면 발표에서 서아가 받은 피드백
+  const feedback: Record<string, Feedback> = {}
+  const fb = (id: string, offset: number, to: Person, by: Person, eventId: string | null, body: string) => {
+    const at = now - (-offset * 24 + 1) * hour
+    feedback[id] = { id, date: addDays(today, offset), to, eventId, body, createdBy: by, createdAt: at, updatedAt: at }
+  }
+  fb('f:seed-1', -1, SEOA, HANEUL, 'e:seed-class', '대사를 듣기 전에 표정이 먼저 움직였어요. [[반복 연습]]처럼 상대 말이 끝날 때까지 기다려 보면 좋겠어요.')
+  fb('f:seed-2', -1, SEOA, DEMO_USER, 'e:seed-class', '두 번째 비트에서 시선이 상대에게 붙어 있어서 장면이 살았어요.')
+  fb('f:seed-3', -1, HANEUL, SEOA, null, '[[신체적 행동법]]으로 동선을 먼저 잡으니 독백이 덜 흔들렸어요. 다음엔 숨 쉬는 자리도 정해 보면 좋겠어요.')
+
+  // 발제·담론 모음 예시
+  const posts: Record<string, Post> = {}
+  const post = (id: string, offset: number, kind: Post['kind'], title: string, by: Person, body: string, url = '') => {
+    const at = now - (-offset * 24 + 3) * hour
+    posts[id] = { id, kind, title, date: addDays(today, offset), url, body, createdBy: by, createdAt: at, updatedAt: at }
+  }
+  post('p:seed-1', -7, 'presentation', '마이스너는 왜 상대에게서 출발하는가', SEOA, [
+    '## 요약',
+    '[[마이스너 테크닉]]은 내 감정이 아니라 상대의 행동에서 연기를 시작한다.',
+    '',
+    '## 질문',
+    '- [[신체적 행동법]]과는 어디서 만나고 어디서 갈라질까?',
+  ].join('\n'))
+  post('p:seed-2', -3, 'discussion', '감정을 먼저 만들어야 할까', HANEUL, [
+    '- 감정을 만들려고 하면 막힌다는 경험이 많았다',
+    '- 행동을 정하면 감정은 따라온다는 쪽과, 상상이 먼저라는 쪽이 갈렸다',
+    '',
+    '[[스타니슬랍스키 시스템]] #토론',
+  ].join('\n'))
+
+  // 배우 페이지 예시
+  const profiles: Record<string, Profile> = {
+    [SEOA.uid]: {
+      uid: SEOA.uid,
+      name: SEOA.name,
+      headline: '듣고 반응하는 배우가 되고 싶어요',
+      body: ['## 지금 붙잡고 있는 과제', '- 상대 말을 끝까지 듣기', '', '## 해 온 작업', '- 장면 발표 「갈매기」 니나'].join('\n'),
+      updatedAt: now - 30 * hour,
+    },
+  }
+
+  const manual: Manual = {
+    body: [
+      '## 한 회 진행 순서',
+      '1. 몸 풀기 20분',
+      '2. 발제 30분, 토론 30분',
+      '3. 장면 훈련과 피드백',
+      '',
+      '## 피드백 주는 법',
+      '- 본 것을 먼저, 해석은 나중에',
+      '- 받은 피드백은 피드백 보관함에 남겨요',
+    ].join('\n'),
+    updatedBy: HANEUL,
+    updatedAt: now - 48 * hour,
+  }
+
+  return { fragments, links, events, journals, feedback, posts, profiles, manual }
 }

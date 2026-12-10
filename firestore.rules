@@ -101,6 +101,55 @@ service cloud.firestore {
           && request.resource.data.body.size() <= 5000;
         allow delete: if isMember(spaceId) && ownedByMe();
       }
+
+      // 피드백 보관함: 스터디원 모두 읽고, 누구나 남기고, 쓴 사람만 고치고 지운다
+      function validFeedback() {
+        let d = request.resource.data;
+        return d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.to.uid is string
+          && (d.eventId == null || d.eventId is string)
+          && d.body is string && d.body.size() > 0 && d.body.size() <= 5000;
+      }
+      match /feedback/{feedbackId} {
+        allow read: if isMember(spaceId);
+        allow create: if isMember(spaceId) && writtenByMe() && validFeedback();
+        allow update: if isMember(spaceId) && ownedByMe() && writtenByMe() && validFeedback();
+        allow delete: if isMember(spaceId) && ownedByMe();
+      }
+
+      // 발제·담론 모음: 누구나 올리고, 올린 사람만 고치고 지운다
+      function validPost() {
+        let d = request.resource.data;
+        return d.kind in ['presentation', 'source', 'discussion']
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+          && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.url is string && d.url.size() <= 500
+          && d.body is string && d.body.size() <= 5000;
+      }
+      match /posts/{postId} {
+        allow read: if isMember(spaceId);
+        allow create: if isMember(spaceId) && writtenByMe() && validPost();
+        allow update: if isMember(spaceId) && ownedByMe() && writtenByMe() && validPost();
+        allow delete: if isMember(spaceId) && ownedByMe();
+      }
+
+      // 배우 페이지: id = uid. 스터디원 모두 읽고, 본인만 쓴다
+      match /profiles/{uid} {
+        allow read: if isMember(spaceId);
+        allow create, update: if isMember(spaceId) && request.auth.uid == uid && writtenByMe()
+          && request.resource.data.headline is string && request.resource.data.headline.size() <= 80
+          && request.resource.data.body is string && request.resource.data.body.size() <= 5000;
+        allow delete: if false;
+      }
+
+      // 스터디 매뉴얼 (pages/manual): 누구나 고치고, 고친 사람은 나로 남아야 한다
+      match /pages/{pageId} {
+        allow read: if isMember(spaceId);
+        allow create, update: if isMember(spaceId) && pageId == 'manual'
+          && request.resource.data.updatedBy.uid == request.auth.uid
+          && request.resource.data.body is string && request.resource.data.body.size() <= 5000;
+        allow delete: if false;
+      }
     }
   }
 }

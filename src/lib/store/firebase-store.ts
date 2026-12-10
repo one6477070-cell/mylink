@@ -26,7 +26,8 @@ import { BODY_MAX, THOUGHT_MAX, cleanKeyword, keywordId, keywordKey, linkId, ord
 import { RELATIONS, toRelation } from '../relations'
 import { journalId } from '../dates'
 import { cleanEvent } from '../events'
-import type { CalEvent, Fragment, Journal, Link, Person } from '../types'
+import { cleanFeedback, cleanPost, cleanProfile, toPostKind } from '../entries'
+import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, MapData, Person, Post, Profile } from '../types'
 import type { MapStore } from './types'
 
 /*
@@ -40,6 +41,10 @@ import type { MapStore } from './types'
  *   links/{id}        연결. id = "작은id__큰id__이은사람uid". rel(관계 종류), from(화살표 시작)
  *   events/{id}       공유 캘린더 일정 { date, start, end, title, place, memo, createdBy, createdAt }
  *   journals/{id}     훈련 일지. id = "YYYY-MM-DD__uid" { date, body, createdBy, createdAt, updatedAt }
+ *   feedback/{id}     피드백 보관함 { date, to, eventId, body, createdBy, createdAt, updatedAt }
+ *   posts/{id}        발제·담론 { kind, title, date, url, body, createdBy, createdAt, updatedAt }
+ *   profiles/{uid}    배우 페이지 { name, headline, body, createdBy, updatedAt }. 본인만 쓴다
+ *   pages/manual      스터디 매뉴얼 { body, updatedBy, updatedAt }. 누구나 고친다
  */
 
 const toMs = (v: unknown) =>
@@ -90,6 +95,46 @@ function toJournal(d: QueryDocumentSnapshot<DocumentData>): Journal {
   }
 }
 
+function toFeedback(d: QueryDocumentSnapshot<DocumentData>): Feedback {
+  const v = d.data({ serverTimestamps: 'estimate' })
+  return {
+    id: d.id,
+    date: String(v.date ?? ''),
+    to: v.to ?? UNKNOWN,
+    eventId: typeof v.eventId === 'string' ? v.eventId : null,
+    body: String(v.body ?? ''),
+    createdBy: v.createdBy ?? UNKNOWN,
+    createdAt: toMs(v.createdAt),
+    updatedAt: toMs(v.updatedAt),
+  }
+}
+
+function toPost(d: QueryDocumentSnapshot<DocumentData>): Post {
+  const v = d.data({ serverTimestamps: 'estimate' })
+  return {
+    id: d.id,
+    kind: toPostKind(v.kind),
+    title: String(v.title ?? ''),
+    date: String(v.date ?? ''),
+    url: String(v.url ?? ''),
+    body: String(v.body ?? ''),
+    createdBy: v.createdBy ?? UNKNOWN,
+    createdAt: toMs(v.createdAt),
+    updatedAt: toMs(v.updatedAt),
+  }
+}
+
+function toProfile(d: QueryDocumentSnapshot<DocumentData>): Profile {
+  const v = d.data({ serverTimestamps: 'estimate' })
+  return {
+    uid: d.id,
+    name: String(v.name ?? ''),
+    headline: String(v.headline ?? ''),
+    body: String(v.body ?? ''),
+    updatedAt: toMs(v.updatedAt),
+  }
+}
+
 function toLink(d: QueryDocumentSnapshot<DocumentData>): Link {
   const v = d.data({ serverTimestamps: 'estimate' })
   return {
@@ -114,6 +159,11 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
   const linksCol = collection(db, 'spaces', spaceId, 'links')
   const eventsCol = collection(db, 'spaces', spaceId, 'events')
   const journalsCol = collection(db, 'spaces', spaceId, 'journals')
+  const feedbackCol = collection(db, 'spaces', spaceId, 'feedback')
+  const postsCol = collection(db, 'spaces', spaceId, 'posts')
+  const profilesCol = collection(db, 'spaces', spaceId, 'profiles')
+  const membersCol = collection(db, 'spaces', spaceId, 'members')
+  const manualRef = doc(db, 'spaces', spaceId, 'pages', 'manual')
   const memberRef = (uid: string) => doc(db, 'spaces', spaceId, 'members', uid)
 
   // 조각을 지울 때 내가 이은 선을 찾기 위해 마지막으로 받은 연결 목록을 들고 있는다
@@ -153,52 +203,50 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
     },
 
     watchMap(cb, onError) {
-      let fragments: Fragment[] | null = null
-      let links: Link[] | null = null
-      let events: CalEvent[] | null = null
-      let journals: Journal[] | null = null
+      // 모든 묶음을 한 번씩 받은 뒤부터 화면에 넘긴다
+      const parts: Partial<MapData> = {}
+      const keys: (keyof MapData)[] = ['fragments', 'links', 'events', 'journals', 'feedback', 'posts', 'profiles', 'manual', 'members']
       const push = () => {
-        if (fragments && links && events && journals) cb({ fragments, links, events, journals })
+        if (keys.every((k) => k in parts)) cb(parts as MapData)
       }
-      const stopEvents = onSnapshot(
-        eventsCol,
-        (s) => {
-          events = s.docs.map(toEvent)
-          push()
-        },
-        onError,
-      )
-      const stopJournals = onSnapshot(
-        journalsCol,
-        (s) => {
-          journals = s.docs.map(toJournal)
-          push()
-        },
-        onError,
-      )
-      const stopFragments = onSnapshot(
-        fragmentsCol,
-        (s) => {
-          fragments = s.docs.map(toFragment)
-          push()
-        },
-        onError,
-      )
-      const stopLinks = onSnapshot(
-        linksCol,
-        (s) => {
-          links = s.docs.map(toLink)
-          latestLinks = links
-          push()
-        },
-        onError,
-      )
-      return () => {
-        stopFragments()
-        stopLinks()
-        stopEvents()
-        stopJournals()
-      }
+      const watch = <K extends keyof MapData>(
+        key: K,
+        col: ReturnType<typeof collection>,
+        map: (d: QueryDocumentSnapshot<DocumentData>) => MapData[K] extends (infer T)[] ? T : never,
+      ) =>
+        onSnapshot(
+          col,
+          (s) => {
+            const list = s.docs.map(map)
+            ;(parts as Record<string, unknown>)[key] = list
+            if (key === 'links') latestLinks = list as Link[]
+            push()
+          },
+          onError,
+        )
+      const stops = [
+        watch('fragments', fragmentsCol, toFragment),
+        watch('links', linksCol, toLink),
+        watch('events', eventsCol, toEvent),
+        watch('journals', journalsCol, toJournal),
+        watch('feedback', feedbackCol, toFeedback),
+        watch('posts', postsCol, toPost),
+        watch('profiles', profilesCol, toProfile),
+        watch('members', membersCol, (d) => ({ uid: d.id, name: String(d.data().name ?? '이름 없음') })),
+        onSnapshot(
+          manualRef,
+          (d) => {
+            const v = d.data({ serverTimestamps: 'estimate' })
+            const manual: Manual | null = v
+              ? { body: String(v.body ?? ''), updatedBy: v.updatedBy ?? null, updatedAt: toMs(v.updatedAt) }
+              : null
+            parts.manual = manual
+            push()
+          },
+          onError,
+        ),
+      ]
+      return () => stops.forEach((stop) => stop())
     },
 
     async addKeyword(user, raw, opts) {
@@ -303,6 +351,47 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
         if (snap.exists()) tx.update(ref, { body, updatedAt: serverTimestamp() })
         else tx.set(ref, { date, body, createdBy: user, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
       })
+    },
+
+    async addFeedback(user, input) {
+      const ref = doc(feedbackCol)
+      await setDoc(ref, { ...cleanFeedback(input), createdBy: user, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+      return ref.id
+    },
+
+    async updateFeedback(_user, id, input) {
+      await updateDoc(doc(feedbackCol, id), { ...cleanFeedback(input), updatedAt: serverTimestamp() })
+    },
+
+    async removeFeedback(_user, id) {
+      await deleteDoc(doc(feedbackCol, id))
+    },
+
+    async addPost(user, input) {
+      const ref = doc(postsCol)
+      await setDoc(ref, { ...cleanPost(input), createdBy: user, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+      return ref.id
+    },
+
+    async updatePost(_user, id, input) {
+      await updateDoc(doc(postsCol, id), { ...cleanPost(input), updatedAt: serverTimestamp() })
+    },
+
+    async removePost(_user, id) {
+      await deleteDoc(doc(postsCol, id))
+    },
+
+    async saveProfile(user, input) {
+      await setDoc(doc(profilesCol, user.uid), {
+        ...cleanProfile(input),
+        name: user.name,
+        createdBy: user,
+        updatedAt: serverTimestamp(),
+      })
+    },
+
+    async saveManual(user, raw) {
+      await setDoc(manualRef, { body: raw.slice(0, BODY_MAX), updatedBy: user, updatedAt: serverTimestamp() })
     },
 
     async removeFragment(user, id) {

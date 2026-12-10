@@ -81,9 +81,73 @@ export type Journal = {
   updatedAt: number
 }
 
+/**
+ * 피드백 보관함: 훈련에서 주고받은 피드백 한 건. 일지와 따로 쌓인다.
+ * 어떤 훈련이었는지는 링크로만 잇는다: 그날(date)의 받은 사람 일지, 고른 일정(eventId), 본문의 [[개념]].
+ * 읽기는 스터디원 모두, 고치고 지우기는 쓴 사람만
+ */
+export type Feedback = {
+  id: string
+  date: string
+  /** 받은 사람 */
+  to: Person
+  /** 어떤 훈련(캘린더 일정)이었는지. 없으면 null */
+  eventId: string | null
+  body: string
+  createdBy: Person
+  createdAt: number
+  updatedAt: number
+}
+
+export type FeedbackInput = Pick<Feedback, 'date' | 'to' | 'eventId' | 'body'>
+
+/** 발제·담론 모음의 종류: 발제 / 자료(책·기사·영상) / 토론 기록 */
+export type PostKind = 'presentation' | 'source' | 'discussion'
+
+/** 발제·담론 한 건. 본문의 [[개념]]은 그 개념 노트의 백링크로 쌓인다 */
+export type Post = {
+  id: string
+  kind: PostKind
+  title: string
+  date: string
+  /** 출처 링크 (없으면 빈 글자) */
+  url: string
+  body: string
+  createdBy: Person
+  createdAt: number
+  updatedAt: number
+}
+
+export type PostInput = Pick<Post, 'kind' | 'title' | 'date' | 'url' | 'body'>
+
+/** 배우 페이지: 한 사람당 하나 (id = uid). 본인만 고친다 */
+export type Profile = {
+  uid: string
+  name: string
+  /** 한 줄 소개 */
+  headline: string
+  body: string
+  updatedAt: number
+}
+
+export type ProfileInput = Pick<Profile, 'headline' | 'body'>
+
+/** 스터디 매뉴얼: 스터디에 한 편. 누구나 고치고, 마지막으로 고친 사람이 남는다 */
+export type Manual = {
+  body: string
+  updatedBy: Person | null
+  updatedAt: number
+}
+
 export type MapData = {
   fragments: Fragment[]
   links: Link[]
   events: CalEvent[]
   journals: Journal[]
+  feedback: Feedback[]
+  posts: Post[]
+  profiles: Profile[]
+  manual: Manual | null
+  /** 팀 멤버 (아직 아무것도 쓰지 않은 사람도 피드백을 받을 수 있게) */
+  members: Person[]
 }
