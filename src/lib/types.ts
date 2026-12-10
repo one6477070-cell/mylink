@@ -101,36 +101,41 @@ export type Feedback = {
 
 export type FeedbackInput = Pick<Feedback, 'date' | 'to' | 'eventId' | 'body'>
 
-/** 발제·담론 모음의 종류: 발제 / 자료(책·기사·영상) / 토론 기록 */
-export type PostKind = 'presentation' | 'source' | 'discussion'
+/**
+ * 이야기거리 판(발제·담론)의 카드 종류.
+ * question: 훈련하다 모르겠던 것 / issue: 작업에서 함께 맞춰 볼 소통 지점 / presentation: 맡아서 정리해 온 발제
+ */
+export type PostKind = 'question' | 'issue' | 'presentation'
 
-/** 발제·담론 한 건. 본문의 [[개념]]은 그 개념 노트의 백링크로 쌓인다 */
+/**
+ * 이야기거리 판의 카드 한 장. 스터디 공통의 인박스라 그래프에는 나오지 않는다.
+ * '노트로 만들기'를 누르면 title 이름의 개념 노트로 이어지고 noteId가 붙는다
+ */
 export type Post = {
   id: string
   kind: PostKind
+  /** 핵심 키워드 (카드에 크게) */
   title: string
   date: string
-  /** 출처 링크 (없으면 빈 글자) */
-  url: string
+  /** 어디서 나왔는지 (캘린더 일정). 없으면 null */
+  eventId: string | null
   body: string
+  /** 노트로 옮긴 개념 노트 id. 아직이면 null */
+  noteId: string | null
   createdBy: Person
   createdAt: number
   updatedAt: number
 }
 
-export type PostInput = Pick<Post, 'kind' | 'title' | 'date' | 'url' | 'body'>
+export type PostInput = Pick<Post, 'kind' | 'title' | 'date' | 'eventId' | 'body'>
 
-/** 배우 페이지: 한 사람당 하나 (id = uid). 본인만 고친다 */
+/** 배우 페이지: 한 사람당 하나 (id = uid). 형식 없이 자유롭게 쓴다. 본인만 고친다 */
 export type Profile = {
   uid: string
   name: string
-  /** 한 줄 소개 */
-  headline: string
   body: string
   updatedAt: number
 }
-
-export type ProfileInput = Pick<Profile, 'headline' | 'body'>
 
 /** 스터디 매뉴얼: 스터디에 한 편. 누구나 고치고, 마지막으로 고친 사람이 남는다 */
 export type Manual = {

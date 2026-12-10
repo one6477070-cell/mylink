@@ -1,13 +1,17 @@
 'use client'
 
 import {
+  BookOpenText,
   CalendarDays,
   CircleUserRound,
   FilePlus2,
   FlaskConical,
+  LayoutDashboard,
+  MessageSquareText,
   Network,
   NotebookPen,
   Search,
+  SquareUserRound,
   Waypoints,
   type LucideIcon,
 } from 'lucide-react'
@@ -50,19 +54,31 @@ export function Ribbon({ activeKind, onNewNote }: { activeKind: string; onNewNot
   const ws = useWs()
   return (
     <nav aria-label="바로 가기" className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-app py-2">
+      {/* 층위별 묶음: 지식(영구 노트) · 기록 · 운영 */}
       <RibbonButton icon={Waypoints} label="그래프 뷰" active={activeKind === 'graph'} onClick={() => ws.open({ kind: 'graph' })} />
       <RibbonButton icon={Network} label="구조 보기 (시스템별 칸)" active={activeKind === 'structure'} onClick={() => ws.open({ kind: 'structure' })} />
-      <RibbonButton icon={CalendarDays} label="공유 캘린더" active={activeKind === 'calendar'} onClick={() => ws.open({ kind: 'calendar' })} />
+      <div className="my-1 h-px w-6 bg-line" />
       <RibbonButton
         icon={NotebookPen}
         label="오늘 내 훈련 일지"
         active={activeKind === 'journal'}
         onClick={() => ws.open({ kind: 'journal', date: todayKey(), uid: ws.user.uid })}
       />
+      <RibbonButton icon={MessageSquareText} label="피드백 보관함" active={activeKind === 'feedback'} onClick={() => ws.open({ kind: 'feedback' })} />
+      <RibbonButton icon={LayoutDashboard} label="이야기거리 판 (발제·담론)" active={activeKind === 'board'} onClick={() => ws.open({ kind: 'board' })} />
+      <div className="my-1 h-px w-6 bg-line" />
+      <RibbonButton icon={CalendarDays} label="공유 캘린더" active={activeKind === 'calendar'} onClick={() => ws.open({ kind: 'calendar' })} />
+      <RibbonButton icon={BookOpenText} label="스터디 매뉴얼" active={activeKind === 'manual'} onClick={() => ws.open({ kind: 'manual' })} />
       <div className="my-1 h-px w-6 bg-line" />
       <RibbonButton icon={Search} label="노트 찾기 (⌘O)" onClick={ws.openQuick} />
       <RibbonButton icon={FilePlus2} label="새 노트" onClick={onNewNote} />
       <div className="flex-1" />
+      <RibbonButton
+        icon={SquareUserRound}
+        label="내 배우 페이지"
+        active={activeKind === 'actor'}
+        onClick={() => ws.open({ kind: 'actor', uid: ws.user.uid })}
+      />
       <AccountMenu />
     </nav>
   )

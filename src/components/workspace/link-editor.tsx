@@ -19,6 +19,8 @@ export function LinkEditor({
   placeholder,
   label,
   maxLength,
+  compact = false,
+  autoFocus = true,
 }: {
   value: string
   onChange: (v: string) => void
@@ -27,6 +29,9 @@ export function LinkEditor({
   placeholder: string
   label: string
   maxLength: number
+  /** 입력 상자 안에서 쓰는 작은 크기 (피드백·카드) */
+  compact?: boolean
+  autoFocus?: boolean
 }) {
   const ws = useWs()
   const ref = useRef<HTMLTextAreaElement>(null)
@@ -131,10 +136,14 @@ export function LinkEditor({
         onSelect={(e) => track(e.currentTarget)}
         onKeyDown={onKeyDown}
         maxLength={maxLength}
-        autoFocus
+        autoFocus={autoFocus}
         placeholder={placeholder}
         aria-label={label}
-        className="min-h-[50vh] border-transparent bg-transparent px-0 text-[15.5px] leading-[1.75] shadow-none focus-visible:border-transparent focus-visible:ring-0 md:text-[15.5px]"
+        className={
+          compact
+            ? 'min-h-32'
+            : 'min-h-[50vh] border-transparent bg-transparent px-0 text-[15.5px] leading-[1.75] shadow-none focus-visible:border-transparent focus-visible:ring-0 md:text-[15.5px]'
+        }
       />
       {open && options.length > 0 && (
         <ul

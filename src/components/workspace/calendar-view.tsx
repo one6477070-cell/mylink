@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronLeft, ChevronRight, Clock, MapPin, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock, LayoutDashboard, MapPin, MessageSquarePlus, MessageSquareText, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
@@ -9,6 +9,7 @@ import { byTime, timeLabel } from '@/lib/events'
 import { displayThought } from '@/lib/keyword'
 import type { CalEvent, EventInput, Journal } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { FilterChip } from './bits'
 import { useWs } from './context'
 
 type Mode = 'month' | 'archive'
@@ -199,6 +200,7 @@ function DayPanel({ day, events, journals }: { day: string; events: CalEvent[]; 
                 )}
               </p>
               {e.memo && <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2">{e.memo}</p>}
+              <EventLinks id={e.id} date={e.date} />
               <div className="mt-1.5 flex items-center gap-1 text-xs text-ink-3">
                 <span className="size-1.5 rounded-full" style={{ background: ws.model.colorOf(e.createdBy.uid) }} />
                 {e.createdBy.uid === ws.user.uid ? '내가' : `${e.createdBy.name}님이`} 올렸어요
@@ -379,19 +381,29 @@ function Archive() {
   )
 }
 
-function FilterChip({ active, onClick, color, children }: { active: boolean; onClick: () => void; color?: string; children: React.ReactNode }) {
+/** 이 일정(훈련)에 이어진 피드백·이야기거리: 수와 링크만, 쓰는 곳은 각 칸 */
+function EventLinks({ id, date }: { id: string; date: string }) {
+  const ws = useWs()
+  const feedback = ws.model.feedback.filter((f) => f.eventId === id)
+  const posts = ws.model.posts.filter((p) => p.eventId === id)
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        'flex h-8 items-center gap-1.5 rounded-full border px-3 text-[13px]',
-        active ? 'border-accent bg-accent-soft font-semibold text-accent' : 'border-line bg-raised text-ink-2 hover:text-ink',
+    <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px]">
+      {feedback.length > 0 && (
+        <button type="button" onClick={() => ws.open({ kind: 'feedback', uid: null })} className="flex items-center gap-1 text-ink-2 hover:text-accent">
+          <MessageSquareText className="size-3.5" strokeWidth={1.75} aria-hidden />
+          이 훈련의 피드백 {feedback.length}개
+        </button>
       )}
-    >
-      {color && <span className="size-2 rounded-full" style={{ background: color }} />}
-      {children}
-    </button>
+      {posts.length > 0 && (
+        <button type="button" onClick={() => ws.open({ kind: 'board' })} className="flex items-center gap-1 text-ink-2 hover:text-accent">
+          <LayoutDashboard className="size-3.5" strokeWidth={1.75} aria-hidden />
+          이야기거리 {posts.length}개
+        </button>
+      )}
+      <button type="button" onClick={() => ws.composeFeedback({ date, eventId: id })} className="flex items-center gap-1 text-ink-3 hover:text-ink">
+        <MessageSquarePlus className="size-3.5" strokeWidth={1.75} aria-hidden />
+        피드백 남기기
+      </button>
+    </p>
   )
 }

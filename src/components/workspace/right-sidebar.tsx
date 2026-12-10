@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, FileText, NotebookPen, StickyNote } from 'lucide-react'
+import { ChevronDown, FileText, LayoutDashboard, MessageSquareText, NotebookPen, StickyNote } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { fragmentLabel, otherEnd } from '@/lib/graph'
@@ -99,6 +99,32 @@ function Backlinks({ id, title }: { id: string; title: string | null }) {
                 title={`${j.date} · ${j.createdBy.uid === ws.user.uid ? '내' : j.createdBy.name} 일지`}
                 snippet={title ? lineWith(j.body, title) : undefined}
                 onClick={() => ws.open({ kind: 'journal', date: j.date, uid: j.createdBy.uid })}
+              />
+            )
+          }
+          if (b.kind === 'post') {
+            const p = ws.model.postById.get(b.id)
+            if (!p) return null
+            return (
+              <Row
+                key={`p${b.id}`}
+                icon={LayoutDashboard}
+                title={`이야기거리 · ${p.title}`}
+                snippet={title ? lineWith(p.body, title) : undefined}
+                onClick={() => ws.open({ kind: 'board' })}
+              />
+            )
+          }
+          if (b.kind === 'feedback') {
+            const x = ws.model.feedbackById.get(b.id)
+            if (!x) return null
+            return (
+              <Row
+                key={`f${b.id}`}
+                icon={MessageSquareText}
+                title={`피드백 · ${x.date} ${x.to.uid === ws.user.uid ? '나' : x.to.name}에게`}
+                snippet={title ? lineWith(x.body, title) : undefined}
+                onClick={() => ws.open({ kind: 'feedback', uid: x.to.uid })}
               />
             )
           }

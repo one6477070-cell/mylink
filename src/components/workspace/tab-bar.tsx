@@ -1,6 +1,23 @@
 'use client'
 
-import { ArrowLeft, ArrowRight, CalendarDays, FileText, Network, NotebookPen, PanelLeft, PanelRight, StickyNote, Waypoints, X, type LucideIcon } from 'lucide-react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpenText,
+  CalendarDays,
+  FileText,
+  LayoutDashboard,
+  MessageSquareText,
+  Network,
+  NotebookPen,
+  PanelLeft,
+  PanelRight,
+  SquareUserRound,
+  StickyNote,
+  Waypoints,
+  X,
+  type LucideIcon,
+} from 'lucide-react'
 import { fragmentLabel } from '@/lib/graph'
 import { cn } from '@/lib/utils'
 import { useWs, type Tab } from './context'
@@ -9,6 +26,13 @@ export function tabTitle(t: Tab, ws: ReturnType<typeof useWs>): { title: string;
   if (t.kind === 'graph') return { title: '그래프 뷰', icon: Waypoints }
   if (t.kind === 'structure') return { title: '구조 보기', icon: Network }
   if (t.kind === 'calendar') return { title: '캘린더', icon: CalendarDays }
+  if (t.kind === 'feedback') return { title: '피드백 보관함', icon: MessageSquareText }
+  if (t.kind === 'board') return { title: '이야기거리 판', icon: LayoutDashboard }
+  if (t.kind === 'manual') return { title: '스터디 매뉴얼', icon: BookOpenText }
+  if (t.kind === 'actor') {
+    const name = t.uid === ws.user.uid ? '내' : `${ws.model.people.find((p) => p.uid === t.uid)?.name ?? ''}`
+    return { title: `${name} 배우 페이지`, icon: SquareUserRound }
+  }
   if (t.kind === 'journal') {
     const who = t.uid === ws.user.uid ? '내 일지' : `${ws.model.people.find((p) => p.uid === t.uid)?.name ?? ''} 일지`
     return { title: `${t.date.slice(5).replace('-', '.')} ${who}`, icon: NotebookPen }

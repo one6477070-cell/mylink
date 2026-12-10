@@ -1,17 +1,17 @@
 import { BODY_MAX } from './keyword'
-import type { FeedbackInput, PostInput, PostKind, ProfileInput } from './types'
+import type { FeedbackInput, PostInput, PostKind } from './types'
 
-/** 발제·담론 종류의 화면 이름 */
+/** 이야기거리 카드 종류의 화면 이름 */
 export const POST_KINDS: Record<PostKind, { label: string; hint: string }> = {
-  presentation: { label: '발제', hint: '스터디에서 맡아 발표한 글' },
-  source: { label: '자료', hint: '책·기사·영상 같은 읽을거리' },
-  discussion: { label: '토론', hint: '토론에서 나온 이야기와 질문' },
+  question: { label: '질문', hint: '훈련하다 모르겠던 것' },
+  issue: { label: '소통 지점', hint: '작업에서 함께 맞춰 볼 것' },
+  presentation: { label: '발제', hint: '맡아서 정리해 온 글' },
 }
 
-export const POST_KIND_LIST: PostKind[] = ['presentation', 'source', 'discussion']
+export const POST_KIND_LIST: PostKind[] = ['question', 'issue', 'presentation']
 
 export function toPostKind(v: unknown): PostKind {
-  return v === 'source' || v === 'discussion' ? v : 'presentation'
+  return v === 'issue' || v === 'presentation' ? v : 'question'
 }
 
 const isDate = (v: string) => /^\d{4}-\d{2}-\d{2}$/.test(v)
@@ -30,34 +30,17 @@ export function cleanFeedback(input: FeedbackInput): FeedbackInput {
   }
 }
 
-/** 발제·담론 입력값 정리 */
+/** 이야기거리 입력값 정리 */
 export function cleanPost(input: PostInput): PostInput {
-  const title = input.title.trim().slice(0, 80)
-  if (!title) throw new Error('제목을 적어 주세요.')
+  const title = input.title.trim().replace(/\s+/g, ' ').slice(0, 60)
+  if (!title) throw new Error('핵심 키워드를 적어 주세요.')
   if (!isDate(input.date)) throw new Error('날짜를 골라 주세요.')
-  const url = input.url.trim().slice(0, 500)
-  if (url && !/^https?:\/\//i.test(url)) throw new Error('출처 링크는 http:// 또는 https:// 로 시작해야 해요.')
-  return { kind: toPostKind(input.kind), title, date: input.date, url, body: input.body.slice(0, BODY_MAX) }
+  return { kind: toPostKind(input.kind), title, date: input.date, eventId: input.eventId || null, body: input.body.slice(0, BODY_MAX) }
 }
 
-export function cleanProfile(input: ProfileInput): ProfileInput {
-  return { headline: input.headline.trim().slice(0, 80), body: input.body.slice(0, BODY_MAX) }
+export function cleanProfile(body: string): string {
+  return body.slice(0, BODY_MAX)
 }
-
-/** 배우 페이지를 처음 쓸 때 넣어 주는 틀 */
-export const PROFILE_TEMPLATE = [
-  '## 지금 붙잡고 있는 과제',
-  '- ',
-  '',
-  '## 나의 강점',
-  '- ',
-  '',
-  '## 넘어야 할 것',
-  '- ',
-  '',
-  '## 해 온 작업',
-  '- ',
-].join('\n')
 
 /** 매뉴얼이 비어 있을 때 넣어 주는 목차 */
 export const MANUAL_TEMPLATE = [
@@ -80,5 +63,5 @@ export const MANUAL_TEMPLATE = [
   '## 이 지도 쓰는 법',
   '- 훈련이 끝나면 훈련 일지를 써요.',
   '- 받은 피드백은 피드백 보관함에 남겨요.',
-  '- 발제와 읽을거리는 발제·담론 모음에 올려요.',
+  '- 같이 이야기할 거리는 이야기거리 판에 올려요.',
 ].join('\n')

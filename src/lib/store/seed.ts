@@ -190,24 +190,20 @@ export function createSeed(now = Date.now()): DemoState {
   fb('f:seed-2', -1, SEOA, DEMO_USER, 'e:seed-class', '두 번째 비트에서 시선이 상대에게 붙어 있어서 장면이 살았어요.')
   fb('f:seed-3', -1, HANEUL, SEOA, null, '[[신체적 행동법]]으로 동선을 먼저 잡으니 독백이 덜 흔들렸어요. 다음엔 숨 쉬는 자리도 정해 보면 좋겠어요.')
 
-  // 발제·담론 모음 예시
+  // 이야기거리 판 예시
   const posts: Record<string, Post> = {}
-  const post = (id: string, offset: number, kind: Post['kind'], title: string, by: Person, body: string, url = '') => {
+  const post = (id: string, offset: number, kind: Post['kind'], title: string, by: Person, eventId: string | null, body: string) => {
     const at = now - (-offset * 24 + 3) * hour
-    posts[id] = { id, kind, title, date: addDays(today, offset), url, body, createdBy: by, createdAt: at, updatedAt: at }
+    posts[id] = { id, kind, title, date: addDays(today, offset), eventId, body, noteId: null, createdBy: by, createdAt: at, updatedAt: at }
   }
-  post('p:seed-1', -7, 'presentation', '마이스너는 왜 상대에게서 출발하는가', SEOA, [
+  post('p:seed-1', -1, 'question', '듣는 척과 정말 듣기', SEOA, 'e:seed-class', '장면 발표 때 "듣는 척이 아니라 정말 들어야 한다"는 말을 들었는데, 몸으로는 무엇이 다른 걸까요? [[반복 연습]]과 이어질 것 같아요.')
+  post('p:seed-2', -2, 'issue', '워크숍 동선 정하는 순서', DOYUN, 'e:seed-workshop', '동선을 연출이 먼저 정할지, 배우가 [[신체적 행동법]]으로 먼저 찾아볼지 맞춰 보고 싶어요.')
+  post('p:seed-3', -7, 'presentation', '상대에게서 출발하기', HANEUL, null, [
     '## 요약',
     '[[마이스너 테크닉]]은 내 감정이 아니라 상대의 행동에서 연기를 시작한다.',
     '',
-    '## 질문',
+    '## 같이 이야기할 것',
     '- [[신체적 행동법]]과는 어디서 만나고 어디서 갈라질까?',
-  ].join('\n'))
-  post('p:seed-2', -3, 'discussion', '감정을 먼저 만들어야 할까', HANEUL, [
-    '- 감정을 만들려고 하면 막힌다는 경험이 많았다',
-    '- 행동을 정하면 감정은 따라온다는 쪽과, 상상이 먼저라는 쪽이 갈렸다',
-    '',
-    '[[스타니슬랍스키 시스템]] #토론',
   ].join('\n'))
 
   // 배우 페이지 예시
@@ -215,8 +211,7 @@ export function createSeed(now = Date.now()): DemoState {
     [SEOA.uid]: {
       uid: SEOA.uid,
       name: SEOA.name,
-      headline: '듣고 반응하는 배우가 되고 싶어요',
-      body: ['## 지금 붙잡고 있는 과제', '- 상대 말을 끝까지 듣기', '', '## 해 온 작업', '- 장면 발표 「갈매기」 니나'].join('\n'),
+      body: ['듣고 반응하는 배우가 되고 싶어요.', '', '## 요즘 붙잡고 있는 것', '- 상대 말을 끝까지 듣기', '', '## 해 온 작업', '- 장면 발표 「갈매기」 니나'].join('\n'),
       updatedAt: now - 30 * hour,
     },
   }

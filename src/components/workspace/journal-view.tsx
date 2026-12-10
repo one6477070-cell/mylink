@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronLeft, ChevronRight, Clock, MapPin, Pencil, BookOpen } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock, MapPin, MessageSquarePlus, MessageSquareText, Pencil, BookOpen } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { addDays, journalId, todayKey, weekday } from '@/lib/dates'
@@ -32,6 +32,7 @@ function JournalBody({ date, uid }: { date: string; uid: string }) {
   const sameDay = ws.model.journals.filter((x) => x.date === date)
   const author = j?.createdBy.name ?? ws.model.people.find((p) => p.uid === uid)?.name ?? ''
   const today = todayKey()
+  const received = ws.model.feedback.filter((f) => f.date === date && f.to.uid === uid)
 
   const save = async () => {
     const body = draft.trim() === TEMPLATE.trim() ? '' : draft
@@ -78,7 +79,9 @@ function JournalBody({ date, uid }: { date: string; uid: string }) {
         </h1>
         <p className="mt-1 flex items-center gap-1.5 text-sm text-ink-2">
           <span className="size-2 rounded-full" style={{ background: ws.model.colorOf(uid) }} />
-          {mine ? '내 일지' : `${author}님 일지`}
+          <button type="button" onClick={() => ws.open({ kind: 'actor', uid })} className="hover:text-ink hover:underline">
+            {mine ? '내 일지' : `${author}님 일지`}
+          </button>
           {j && <span className="text-ink-3">· {formatWhen(j.updatedAt)}에 저장</span>}
         </p>
 
@@ -102,6 +105,30 @@ function JournalBody({ date, uid }: { date: string; uid: string }) {
             ))}
           </div>
         )}
+
+        {/* 이날 받은 피드백은 링크로만: 읽고 쓰는 곳은 피드백 보관함 */}
+        <div className="mt-4 flex flex-wrap items-center gap-2 text-[13px]">
+          {received.length > 0 && (
+            <button
+              type="button"
+              onClick={() => ws.open({ kind: 'feedback', uid })}
+              className="flex items-center gap-1 rounded-md border border-line bg-raised px-2.5 py-1 text-ink-2 hover:border-accent hover:text-accent"
+            >
+              <MessageSquareText className="size-3.5" strokeWidth={1.75} aria-hidden />
+              이날 받은 피드백 {received.length}개
+            </button>
+          )}
+          {!mine && (
+            <button
+              type="button"
+              onClick={() => ws.composeFeedback({ date, to: { uid, name: author }, eventId: events[0]?.id ?? null })}
+              className="flex items-center gap-1 rounded-md px-2 py-1 text-ink-2 hover:bg-hover hover:text-ink"
+            >
+              <MessageSquarePlus className="size-3.5" strokeWidth={1.75} aria-hidden />
+              {author}님에게 피드백 남기기
+            </button>
+          )}
+        </div>
 
         {events.length > 0 && (
           <section aria-label="이날 일정" className="mt-5 rounded-lg border border-line bg-raised px-3.5 py-2.5">

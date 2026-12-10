@@ -50,7 +50,7 @@
 8. `npm run dev`를 다시 켜고 `/map` → Google로 로그인 → 초대 코드를 적으면 스터디 지도가 열려요.
 9. 스터디원에게는 배포 주소와 초대 코드만 보내면 돼요. 각자 구글 계정으로 로그인하고 코드를 한 번 적어요.
 
-`firestore.rules`가 바뀌었으면(이번에 캘린더 `events`와 훈련 일지 `journals`가 들어가면서 또 바뀌었어요) 6번처럼 다시 붙여 넣고 게시해야 해요.
+`firestore.rules`가 바뀌었으면(캘린더 `events`, 훈련 일지 `journals`에 이어 피드백 `feedback`, 이야기거리 `posts`, 배우 페이지 `profiles`, 매뉴얼 `pages`가 들어가면서 또 바뀌었어요) 6번처럼 다시 붙여 넣고 게시해야 해요.
 
 초대 코드를 바꾸면 그 뒤로 들어오는 사람만 새 코드를 써요. 이미 들어온 멤버는 그대로예요.
 
@@ -86,6 +86,7 @@ src/
   lib/structure.ts        구조 보기 계산 (위계 나무, 흐름 단계)
   lib/graph-data.ts       그래프에 그릴 점과 선, 가까운 연결
   lib/dates.ts, events.ts 날짜와 캘린더 일정
+  lib/entries.ts          피드백·이야기거리·배우 페이지·매뉴얼 입력 규칙
 firestore.rules           Firestore 보안 규칙
 PRD.md                    기획 문서
 CLAUDE.md                 Claude Code 작업 규칙

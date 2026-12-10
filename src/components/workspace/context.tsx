@@ -12,6 +12,10 @@ export type Tab =
   | { key: 'structure'; kind: 'structure' }
   | { key: 'calendar'; kind: 'calendar' }
   | { key: string; kind: 'journal'; date: string; uid: string }
+  | { key: 'feedback'; kind: 'feedback'; uid: string | null }
+  | { key: 'board'; kind: 'board' }
+  | { key: 'manual'; kind: 'manual' }
+  | { key: string; kind: 'actor'; uid: string }
 
 export type TabInput =
   | { kind: 'graph' }
@@ -19,10 +23,19 @@ export type TabInput =
   | { kind: 'structure' }
   | { kind: 'calendar' }
   | { kind: 'journal'; date: string; uid: string }
+  /** 피드백 보관함. uid를 주면 그 사람에게 온 피드백으로 걸러 연다 */
+  | { kind: 'feedback'; uid?: string | null }
+  | { kind: 'board' }
+  | { kind: 'manual' }
+  | { kind: 'actor'; uid: string }
+
+/** '이 훈련에 피드백 남기기'에서 보관함 입력을 미리 채울 값 */
+export type FeedbackPreset = { date: string; to?: Person; eventId?: string | null }
 
 export function tabKey(t: TabInput): string {
   if (t.kind === 'note') return `note:${t.id}`
   if (t.kind === 'journal') return `journal:${t.date}__${t.uid}`
+  if (t.kind === 'actor') return `actor:${t.uid}`
   return t.kind
 }
 
@@ -54,6 +67,9 @@ export type Workspace = {
   highlight: Set<string> | null
   setHighlight: (h: { ids: Set<string>; label: string } | null) => void
   openQuick: () => void
+  /** 피드백 보관함을 열고 입력을 미리 채운다 */
+  composeFeedback: (preset: FeedbackPreset) => void
+  feedbackPreset: FeedbackPreset | null
 }
 
 export const WorkspaceContext = createContext<Workspace | null>(null)

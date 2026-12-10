@@ -1,4 +1,4 @@
-import type { EventInput, FeedbackInput, MapData, Person, PostInput, ProfileInput, Relation } from '../types'
+import type { EventInput, FeedbackInput, MapData, Person, PostInput, Relation } from '../types'
 
 export type Unsubscribe = () => void
 
@@ -54,13 +54,15 @@ export interface MapStore {
   updateFeedback(user: Person, id: string, input: FeedbackInput): Promise<void>
   removeFeedback(user: Person, id: string): Promise<void>
 
-  /** 발제·담론 모음. 누구나 올리고, 올린 사람만 고치고 지운다 */
+  /** 이야기거리 판. 누구나 올리고, 올린 사람만 고치고 지운다 */
   addPost(user: Person, input: PostInput): Promise<string>
   updatePost(user: Person, id: string, input: PostInput): Promise<void>
   removePost(user: Person, id: string): Promise<void>
+  /** '노트로 만들기': 카드가 어느 개념 노트로 옮겨졌는지 적는다. 누구나 할 수 있다 */
+  markPostNote(user: Person, id: string, noteId: string): Promise<void>
 
-  /** 내 배우 페이지 저장 (본인 것만) */
-  saveProfile(user: Person, input: ProfileInput): Promise<void>
+  /** 내 배우 페이지 저장 (본인 것만, 자유 형식) */
+  saveProfile(user: Person, body: string): Promise<void>
 
   /** 스터디 매뉴얼 저장. 누구나 고친다 */
   saveManual(user: Person, body: string): Promise<void>

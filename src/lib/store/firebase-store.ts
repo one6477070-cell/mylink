@@ -42,8 +42,9 @@ import type { MapStore } from './types'
  *   events/{id}       공유 캘린더 일정 { date, start, end, title, place, memo, createdBy, createdAt }
  *   journals/{id}     훈련 일지. id = "YYYY-MM-DD__uid" { date, body, createdBy, createdAt, updatedAt }
  *   feedback/{id}     피드백 보관함 { date, to, eventId, body, createdBy, createdAt, updatedAt }
- *   posts/{id}        발제·담론 { kind, title, date, url, body, createdBy, createdAt, updatedAt }
- *   profiles/{uid}    배우 페이지 { name, headline, body, createdBy, updatedAt }. 본인만 쓴다
+ *   posts/{id}        이야기거리 카드 { kind, title, date, eventId, body, noteId, createdBy, createdAt, updatedAt }
+ *                     noteId('노트로 만들기')는 누구나 적는다
+ *   profiles/{uid}    배우 페이지 { name, body, createdBy, updatedAt }. 본인만 쓴다
  *   pages/manual      스터디 매뉴얼 { body, updatedBy, updatedAt }. 누구나 고친다
  */
 
@@ -116,8 +117,9 @@ function toPost(d: QueryDocumentSnapshot<DocumentData>): Post {
     kind: toPostKind(v.kind),
     title: String(v.title ?? ''),
     date: String(v.date ?? ''),
-    url: String(v.url ?? ''),
+    eventId: typeof v.eventId === 'string' ? v.eventId : null,
     body: String(v.body ?? ''),
+    noteId: typeof v.noteId === 'string' ? v.noteId : null,
     createdBy: v.createdBy ?? UNKNOWN,
     createdAt: toMs(v.createdAt),
     updatedAt: toMs(v.updatedAt),
@@ -129,7 +131,6 @@ function toProfile(d: QueryDocumentSnapshot<DocumentData>): Profile {
   return {
     uid: d.id,
     name: String(v.name ?? ''),
-    headline: String(v.headline ?? ''),
     body: String(v.body ?? ''),
     updatedAt: toMs(v.updatedAt),
   }
@@ -369,7 +370,7 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
 
     async addPost(user, input) {
       const ref = doc(postsCol)
-      await setDoc(ref, { ...cleanPost(input), createdBy: user, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
+      await setDoc(ref, { ...cleanPost(input), noteId: null, createdBy: user, createdAt: serverTimestamp(), updatedAt: serverTimestamp() })
       return ref.id
     },
 
@@ -381,9 +382,13 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
       await deleteDoc(doc(postsCol, id))
     },
 
-    async saveProfile(user, input) {
+    async markPostNote(_user, id, noteId) {
+      await updateDoc(doc(postsCol, id), { noteId })
+    },
+
+    async saveProfile(user, body) {
       await setDoc(doc(profilesCol, user.uid), {
-        ...cleanProfile(input),
+        body: cleanProfile(body),
         name: user.name,
         createdBy: user,
         updatedAt: serverTimestamp(),

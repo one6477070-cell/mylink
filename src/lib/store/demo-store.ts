@@ -250,29 +250,35 @@ export function createDemoStore(): MapStore {
     async addPost(user, input) {
       const id = newId('p:')
       const now = Date.now()
-      const p: Post = { ...cleanPost(input), id, createdBy: user, createdAt: now, updatedAt: now }
+      const p: Post = { ...cleanPost(input), id, noteId: null, createdBy: user, createdAt: now, updatedAt: now }
       commit({ ...state, posts: { ...state.posts, [id]: p } })
       return id
     },
 
     async updatePost(user, id, input) {
       const p = state.posts[id]
-      if (!p) throw new Error('글을 찾지 못했어요.')
-      if (p.createdBy.uid !== user.uid) throw new Error('내가 올린 글만 고칠 수 있어요.')
+      if (!p) throw new Error('카드를 찾지 못했어요.')
+      if (p.createdBy.uid !== user.uid) throw new Error('내가 올린 카드만 고칠 수 있어요.')
       commit({ ...state, posts: { ...state.posts, [id]: { ...p, ...cleanPost(input), updatedAt: Date.now() } } })
     },
 
     async removePost(user, id) {
       const p = state.posts[id]
       if (!p) return
-      if (p.createdBy.uid !== user.uid) throw new Error('내가 올린 글만 지울 수 있어요.')
+      if (p.createdBy.uid !== user.uid) throw new Error('내가 올린 카드만 지울 수 있어요.')
       const posts = { ...state.posts }
       delete posts[id]
       commit({ ...state, posts })
     },
 
-    async saveProfile(user, input) {
-      const p = { ...cleanProfile(input), uid: user.uid, name: user.name, updatedAt: Date.now() }
+    async markPostNote(_user, id, noteId) {
+      const p = state.posts[id]
+      if (!p) throw new Error('카드를 찾지 못했어요.')
+      commit({ ...state, posts: { ...state.posts, [id]: { ...p, noteId } } })
+    },
+
+    async saveProfile(user, body) {
+      const p = { body: cleanProfile(body), uid: user.uid, name: user.name, updatedAt: Date.now() }
       commit({ ...state, profiles: { ...state.profiles, [user.uid]: p } })
     },
 

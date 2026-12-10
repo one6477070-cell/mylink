@@ -117,19 +117,24 @@ service cloud.firestore {
         allow delete: if isMember(spaceId) && ownedByMe();
       }
 
-      // 발제·담론 모음: 누구나 올리고, 올린 사람만 고치고 지운다
+      // 이야기거리 판: 누구나 올리고, 올린 사람만 고치고 지운다.
+      // '노트로 만들기'(noteId)는 누구나 적을 수 있다
       function validPost() {
         let d = request.resource.data;
-        return d.kind in ['presentation', 'source', 'discussion']
-          && d.title is string && d.title.size() > 0 && d.title.size() <= 80
+        return d.kind in ['question', 'issue', 'presentation']
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 60
           && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
-          && d.url is string && d.url.size() <= 500
+          && (d.eventId == null || d.eventId is string)
           && d.body is string && d.body.size() <= 5000;
       }
       match /posts/{postId} {
         allow read: if isMember(spaceId);
         allow create: if isMember(spaceId) && writtenByMe() && validPost();
-        allow update: if isMember(spaceId) && ownedByMe() && writtenByMe() && validPost();
+        allow update: if isMember(spaceId) && (
+          (ownedByMe() && writtenByMe() && validPost())
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['noteId'])
+              && request.resource.data.noteId is string)
+        );
         allow delete: if isMember(spaceId) && ownedByMe();
       }
 
@@ -137,7 +142,6 @@ service cloud.firestore {
       match /profiles/{uid} {
         allow read: if isMember(spaceId);
         allow create, update: if isMember(spaceId) && request.auth.uid == uid && writtenByMe()
-          && request.resource.data.headline is string && request.resource.data.headline.size() <= 80
           && request.resource.data.body is string && request.resource.data.body.size() <= 5000;
         allow delete: if false;
       }

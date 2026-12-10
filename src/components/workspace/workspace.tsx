@@ -9,7 +9,11 @@ import type { MapStore } from '@/lib/store/types'
 import type { MapData, Person } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { CalendarView } from './calendar-view'
-import { tabKey, WorkspaceContext, type Tab, type TabInput, type Workspace as WorkspaceValue } from './context'
+import { tabKey, WorkspaceContext, type FeedbackPreset, type Tab, type TabInput, type Workspace as WorkspaceValue } from './context'
+import { ActorView } from './actor-view'
+import { BoardView } from './board-view'
+import { FeedbackView } from './feedback-view'
+import { ManualView } from './manual-view'
 import { GraphView } from './graph-view'
 import { JournalView } from './journal-view'
 import { LeftSidebar } from './left-sidebar'
@@ -34,12 +38,18 @@ function toTab(t: TabInput): Tab {
   if (t.kind === 'journal') return { key, kind: 'journal', date: t.date, uid: t.uid }
   if (t.kind === 'structure') return { key: 'structure', kind: 'structure' }
   if (t.kind === 'calendar') return { key: 'calendar', kind: 'calendar' }
+  if (t.kind === 'feedback') return { key: 'feedback', kind: 'feedback', uid: t.uid ?? null }
+  if (t.kind === 'board') return { key: 'board', kind: 'board' }
+  if (t.kind === 'manual') return { key: 'manual', kind: 'manual' }
+  if (t.kind === 'actor') return { key, kind: 'actor', uid: t.uid }
   return GRAPH_TAB
 }
 
 function toInput(t: Tab): TabInput {
   if (t.kind === 'note') return { kind: 'note', id: t.id }
   if (t.kind === 'journal') return { kind: 'journal', date: t.date, uid: t.uid }
+  if (t.kind === 'feedback') return { kind: 'feedback', uid: t.uid }
+  if (t.kind === 'actor') return { kind: 'actor', uid: t.uid }
   return { kind: t.kind }
 }
 
@@ -69,6 +79,7 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
   const [quick, setQuick] = useState(false)
   const [newNote, setNewNote] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
+  const [feedbackPreset, setFeedbackPreset] = useState<FeedbackPreset | null>(null)
 
   const active = tabs.find((t) => t.key === activeKey) ?? GRAPH_TAB
 
@@ -110,10 +121,12 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
       const tab = toTab(input)
       if (tab.kind === 'note') setSelectedId(tab.id)
       setTabs((old) => {
-        if (old.some((t) => t.key === tab.key)) return old
+        // 이미 열린 탭이면 그 탭으로 (피드백 보관함은 거르는 사람이 바뀔 수 있어 새 값으로)
+        if (old.some((t) => t.key === tab.key)) return old.map((t) => (t.key === tab.key ? tab : t))
         const cur = old.find((t) => t.key === activeKey)
-        // 노트·일지는 지금 탭이 노트·일지면 그 자리에서 바꾼다 (옵시디언처럼)
-        const replace = !opts?.newTab && cur && (cur.kind === 'note' || cur.kind === 'journal') && (tab.kind === 'note' || tab.kind === 'journal')
+        // 노트·일지·배우 페이지는 지금 탭도 그런 탭이면 그 자리에서 바꾼다 (옵시디언처럼)
+        const swappable = (k: Tab['kind']) => k === 'note' || k === 'journal' || k === 'actor'
+        const replace = !opts?.newTab && cur && swappable(cur.kind) && swappable(tab.kind)
         if (replace) return old.map((t) => (t.key === cur.key ? tab : t))
         return [...old, tab]
       })
@@ -226,6 +239,11 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
     highlight: highlight?.ids ?? null,
     setHighlight: setHighlightState,
     openQuick: () => setQuick(true),
+    composeFeedback: (preset) => {
+      setFeedbackPreset(preset)
+      open({ kind: 'feedback', uid: null })
+    },
+    feedbackPreset,
   }
 
   // 사이드바가 따라가는 노트: 열린 노트 탭, 그래프에서는 고른 노트
@@ -282,6 +300,10 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
               {active.kind === 'structure' && <div className="absolute inset-0"><StructureView /></div>}
               {active.kind === 'calendar' && <div className="absolute inset-0"><CalendarView /></div>}
               {active.kind === 'journal' && <div className="absolute inset-0"><JournalView date={active.date} uid={active.uid} /></div>}
+              {active.kind === 'feedback' && <div className="absolute inset-0"><FeedbackView uid={active.uid} /></div>}
+              {active.kind === 'board' && <div className="absolute inset-0"><BoardView /></div>}
+              {active.kind === 'manual' && <div className="absolute inset-0"><ManualView /></div>}
+              {active.kind === 'actor' && <div className="absolute inset-0"><ActorView key={active.uid} uid={active.uid} /></div>}
             </div>
           </main>
 
