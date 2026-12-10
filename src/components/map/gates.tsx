@@ -61,9 +61,9 @@ export function SignInGate({ store }: { store: MapStore }) {
   }
 
   return (
-    <GateFrame title="팀 지도">
+    <GateFrame title="스터디 지도">
       <p className="leading-relaxed text-chalk">
-        팀 지도는 초대받은 멤버만 볼 수 있어요. 구글 계정으로 로그인해 주세요.
+        스터디 지도는 초대받은 스터디원만 볼 수 있어요. 구글 계정으로 로그인해 주세요.
       </p>
 
       {inApp && (
@@ -123,7 +123,7 @@ export function JoinGate({ store, user, onJoined }: { store: MapStore; user: Per
       onJoined()
     } catch (err) {
       const denied = typeof err === 'object' && err && 'code' in err && err.code === 'permission-denied'
-      setError(denied ? '코드가 맞지 않아요. 팀에서 받은 코드를 다시 확인해 주세요.' : describeError(err))
+      setError(denied ? '코드가 맞지 않아요. 스터디에서 받은 코드를 다시 확인해 주세요.' : describeError(err))
     } finally {
       setPending(false)
     }
@@ -132,7 +132,7 @@ export function JoinGate({ store, user, onJoined }: { store: MapStore; user: Per
   return (
     <GateFrame title="초대 코드">
       <p className="leading-relaxed text-chalk">
-        {user.name}님, 팀에서 받은 초대 코드를 적어 주세요. 처음 한 번만 적으면 돼요.
+        {user.name}님, 스터디에서 받은 초대 코드를 적어 주세요. 처음 한 번만 적으면 돼요.
       </p>
       <form onSubmit={submit} className="flex gap-2">
         <Input

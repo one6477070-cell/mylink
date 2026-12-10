@@ -53,7 +53,7 @@ export function Legend({
       )}
     >
       <div className="flex items-center justify-between">
-        <p className="text-xs text-chalk-dim">선 색은 이은 사람</p>
+        <p className="text-xs text-chalk-dim">선 색은 이은 사람, 글자는 관계</p>
         <button type="button" onClick={() => setOpen(false)} className="text-xs text-chalk-dim hover:text-chalk md:hidden">
           접기
         </button>
@@ -68,7 +68,7 @@ export function Legend({
       </ul>
       <div className="mt-3 border-t border-floor-line pt-2 text-chalk-dim">
         <p>
-          조각 {model.fragments.length}개, 선 {model.links.length}개
+          노트 {model.fragments.length}개, 선 {model.links.length}개
         </p>
         {model.isolated.length > 0 && (
           <button
@@ -76,7 +76,7 @@ export function Legend({
             onClick={onNextIsolated}
             className="mt-1 text-left text-chalk underline decoration-dashed underline-offset-4 hover:decoration-solid"
           >
-            외딴 조각 {model.isolated.length}개 보기
+            외딴 노트 {model.isolated.length}개 보기
           </button>
         )}
       </div>

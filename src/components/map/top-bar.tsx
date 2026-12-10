@@ -1,11 +1,13 @@
 'use client'
 
+import { ListTree } from 'lucide-react'
 import Link from 'next/link'
 import { Tape } from '@/components/tape'
 import { Button } from '@/components/ui/button'
 import type { MapModel } from '@/lib/graph'
 import type { MapStore } from '@/lib/store/types'
 import type { Person } from '@/lib/types'
+import { cn } from '@/lib/utils'
 import { FragmentSearch } from './fragment-search'
 
 export function TopBar({
@@ -13,12 +15,16 @@ export function TopBar({
   user,
   model,
   notice,
+  structureOpen,
+  onToggleStructure,
   onFind,
 }: {
   store: MapStore
   user: Person
   model: MapModel
   notice?: string
+  structureOpen: boolean
+  onToggleStructure: () => void
   onFind: (id: string) => void
 }) {
   return (
@@ -30,15 +36,25 @@ export function TopBar({
       <FragmentSearch
         model={model}
         onPick={onFind}
-        placeholder="조각 찾기"
-        label="지도에서 조각 찾기"
-        className="pointer-events-auto w-[min(15rem,38vw)]"
+        placeholder="노트 찾기"
+        label="지도에서 노트 찾기"
+        className="pointer-events-auto w-[min(15rem,34vw)]"
       />
+
+      <Button
+        variant="outline"
+        aria-pressed={structureOpen}
+        onClick={onToggleStructure}
+        className={cn('pointer-events-auto bg-floor-raised/90 max-sm:px-2.5', structureOpen && 'border-white/70 bg-white/10')}
+      >
+        <ListTree aria-hidden />
+        구조
+      </Button>
 
       <div className="pointer-events-auto ml-auto flex items-center gap-1">
         {store.mode === 'demo' ? (
           <details className="group relative">
-            <summary className="cursor-pointer list-none rounded-md border border-floor-line bg-floor-raised/90 px-2.5 py-1.5 text-sm text-chalk-dim hover:text-chalk [&::-webkit-details-marker]:hidden">
+            <summary className="cursor-pointer list-none whitespace-nowrap rounded-md border border-floor-line bg-floor-raised/90 px-2.5 py-1.5 text-sm text-chalk-dim hover:text-chalk [&::-webkit-details-marker]:hidden">
               체험 모드
             </summary>
             <div className="absolute right-0 z-40 mt-2 w-64 rounded-lg border border-floor-line bg-floor-raised p-3 text-sm leading-relaxed text-chalk shadow-[0_12px_32px_rgb(0_0_0/0.45)]">

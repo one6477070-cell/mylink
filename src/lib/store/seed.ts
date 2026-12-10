@@ -1,25 +1,30 @@
 import { keywordId, keywordKey, linkId, orderPair } from '../keyword'
-import type { Fragment, Link, Person } from '../types'
+import { RELATIONS } from '../relations'
+import type { Fragment, Link, Person, Relation } from '../types'
 
 /** 체험 모드에서 '나' */
 export const DEMO_USER: Person = { uid: 'demo-me', name: '나' }
 
-const DIRECTOR: Person = { uid: 'demo-director', name: '연출' }
-const ACTOR: Person = { uid: 'demo-actor', name: '배우' }
-const STAGE: Person = { uid: 'demo-stage', name: '무대' }
+const HANEUL: Person = { uid: 'demo-haneul', name: '하늘' }
+const DOYUN: Person = { uid: 'demo-doyun', name: '도윤' }
+const SEOA: Person = { uid: 'demo-seoa', name: '서아' }
 
 export type DemoState = {
   fragments: Record<string, Fragment>
   links: Record<string, Link>
 }
 
-/** 체험용 예시 지도: 처음 들어온 사람이 무엇을 할 수 있는지 바로 보이게 */
+/**
+ * 체험용 예시: 연기론 스터디.
+ * 개념 노트 본문과 관계 종류를 한 번에 볼 수 있게 짰다.
+ * 포함 → 구조 보기의 위계 나무, 다음 단계·발전·영향 → 흐름(순서)으로 그려진다.
+ */
 export function createSeed(now = Date.now()): DemoState {
   const hour = 60 * 60 * 1000
   const fragments: Record<string, Fragment> = {}
   const links: Record<string, Link> = {}
 
-  const keyword = (text: string, by: Person, hoursAgo: number, alsoThrownBy: Person[] = []) => {
+  const note = (text: string, by: Person, hoursAgo: number, body = '', alsoBy: Person[] = []) => {
     const id = keywordId(text)
     const at = now - hoursAgo * hour
     fragments[id] = {
@@ -30,11 +35,13 @@ export function createSeed(now = Date.now()): DemoState {
       createdBy: by,
       createdAt: at,
       updatedAt: at,
-      throwers: Object.fromEntries([by, ...alsoThrownBy].map((p) => [p.uid, p.name])),
+      throwers: Object.fromEntries([by, ...alsoBy].map((p) => [p.uid, p.name])),
+      body,
+      updatedBy: null,
     }
     return id
   }
-  const thought = (id: string, text: string, by: Person, hoursAgo: number) => {
+  const memo = (id: string, text: string, by: Person, hoursAgo: number) => {
     const at = now - hoursAgo * hour
     fragments[id] = {
       id,
@@ -45,34 +52,89 @@ export function createSeed(now = Date.now()): DemoState {
       createdAt: at,
       updatedAt: at,
       throwers: { [by.uid]: by.name },
+      body: '',
+      updatedBy: null,
     }
     return id
   }
-  const connect = (a: string, b: string, by: Person, hoursAgo: number) => {
-    const id = linkId(a, b, by.uid)
-    const [x, y] = orderPair(a, b)
-    links[id] = { id, a: x, b: y, createdBy: by, createdAt: now - hoursAgo * hour }
+  /** 방향이 있는 관계는 from → to */
+  const relate = (from: string, to: string, rel: Relation, by: Person, hoursAgo: number) => {
+    const id = linkId(from, to, by.uid)
+    const [a, b] = orderPair(from, to)
+    links[id] = {
+      id,
+      a,
+      b,
+      createdBy: by,
+      createdAt: now - hoursAgo * hour,
+      rel,
+      from: RELATIONS[rel].directed ? from : null,
+    }
   }
 
-  const silence = keyword('침묵', DIRECTOR, 72, [ACTOR])
-  const waiting = keyword('기다림', DIRECTOR, 71)
-  const breath = keyword('숨', ACTOR, 60)
-  const chair = keyword('빈 의자', STAGE, 50)
-  const door = keyword('문', STAGE, 49)
-  keyword('소금', DEMO_USER, 2)
+  const system = note(
+    '스타니슬랍스키 시스템',
+    HANEUL,
+    96,
+    '배우가 무대에서 "진짜로 사는" 상태에 이르기 위한 훈련 체계.\n초기에는 [[정서 기억]]처럼 내면에서 출발했고, 후기에는 [[신체적 행동법]]으로 몸의 행동에서 출발하는 쪽으로 옮겨 갔다.\n바탕 개념: [[주어진 상황]], [[마법의 만약]], [[초목표]]',
+  )
+  const given = note('주어진 상황', HANEUL, 95, '희곡이 정해 둔 사실 전부: 때, 곳, 사건, 인물 관계. [[마법의 만약]]은 이 안에서 작동한다.')
+  const magicIf = note('마법의 만약', HANEUL, 94, '"내가 이 [[주어진 상황]]에 놓인다면 무엇을 할까?" 상상을 행동으로 바꾸는 질문.')
+  const superObj = note('초목표', DOYUN, 90, '작품 전체를 꿰뚫는 인물의 가장 큰 바람. 장면마다의 목표가 여기로 모인다.')
+  const emotion = note(
+    '정서 기억',
+    DOYUN,
+    88,
+    '배우 자신의 과거 경험을 떠올려 감정을 되살리는 방법. 스타니슬랍스키는 나중에 비중을 줄였지만 [[메소드 연기]]의 중심이 되었다.',
+  )
+  const physical = note('신체적 행동법', HANEUL, 86, '감정을 직접 짜내지 않고, 단순하고 구체적인 신체 행동을 따라가면 감정이 뒤따른다는 후기 방법.')
+  const method = note('메소드 연기', DOYUN, 80, '리 스트라스버그가 액터스 스튜디오에서 정리한 미국식 갈래. [[정서 기억]]을 크게 키웠다.')
+  const adler = note('스텔라 애들러', SEOA, 78, '배우의 기억보다 상상력과 [[주어진 상황]]을 강조했다. 스트라스버그의 [[정서 기억]] 중심 수업과 갈라섰다.')
+  const meisner = note('마이스너 테크닉', SEOA, 76, '"상상의 상황 속에서 진실하게 사는 것". 상대에게서 출발한다. 대표 훈련은 [[반복 연습]].', [DEMO_USER])
+  const repetition = note('반복 연습', SEOA, 75, '두 사람이 상대에게서 본 것을 그대로 주고받으며, 머리가 아니라 반응으로 연기하게 만드는 훈련.')
+  const independent = note('독립적 행동', SEOA, 74, '혼자서도 집중이 깨지지 않는 어려운 일을 하면서 [[반복 연습]]을 이어 가는 단계.')
+  const prep = note('감정 준비', SEOA, 73, '장면에 들어가기 전, 상상으로 감정을 채우고 들어가는 준비.')
+  const scene = note('장면 작업', SEOA, 72, '앞에서 익힌 반응을 대본 위에 올리는 마지막 단계.')
+  const chekhov = note('미하일 체호프', DOYUN, 70, '스타니슬랍스키의 제자. 상상과 몸의 결합, [[심리적 제스처]]로 자기 길을 냈다.')
+  const gesture = note('심리적 제스처', DOYUN, 69)
+  const brecht = note('브레히트', SEOA, 60, '관객이 인물에 빠져들지 않고 거리를 두고 판단하게 하는 연극. [[낯설게 하기]]')
+  const alienation = note('낯설게 하기', SEOA, 59)
+  const grotowski = note('그로토프스키', HANEUL, 50, '가난한 연극. 배우의 몸과 관객의 만남 말고는 모두 덜어 낸다.')
+  note('관통행동', DEMO_USER, 3)
 
-  const t1 = thought('t:seed-breath', '[[침묵]]이 길어지면 객석의 [[숨]]이 들린다', ACTOR, 58)
-  const t2 = thought('t:seed-door', '암전 대신 [[문]] 여닫는 소리로 장면을 넘기면?', STAGE, 30)
+  const m1 = memo('t:seed-adler', '애들러가 1934년 파리에서 스타니슬랍스키를 직접 만나고 돌아와서 [[메소드 연기]]와 갈라졌다는데, 다음 시간에 자료 찾아보기', SEOA, 40)
+  const m2 = memo('t:seed-scene', '장면 연습 때 [[신체적 행동법]]과 [[반복 연습]]을 같이 쓰면 어떨까?', HANEUL, 20)
 
-  connect(silence, waiting, DIRECTOR, 70)
-  connect(t1, silence, ACTOR, 58)
-  connect(t1, breath, ACTOR, 58)
-  connect(silence, chair, STAGE, 48)
-  connect(waiting, chair, DIRECTOR, 47)
-  connect(waiting, chair, STAGE, 46)
-  connect(chair, door, STAGE, 45)
-  connect(t2, door, STAGE, 30)
-  connect(breath, waiting, ACTOR, 20)
+  relate(system, given, 'includes', HANEUL, 95)
+  relate(system, magicIf, 'includes', HANEUL, 94)
+  relate(system, superObj, 'includes', DOYUN, 90)
+  relate(system, emotion, 'includes', DOYUN, 88)
+  relate(system, physical, 'includes', HANEUL, 86)
+  relate(emotion, physical, 'develops', HANEUL, 85)
+  relate(system, method, 'influences', DOYUN, 80)
+  relate(emotion, method, 'develops', DOYUN, 79)
+  relate(system, adler, 'influences', SEOA, 78)
+  relate(adler, method, 'opposes', SEOA, 77)
+  relate(system, meisner, 'influences', SEOA, 76)
+  relate(meisner, repetition, 'includes', SEOA, 75)
+  relate(meisner, independent, 'includes', SEOA, 74)
+  relate(meisner, prep, 'includes', SEOA, 73)
+  relate(meisner, scene, 'includes', SEOA, 72)
+  relate(repetition, independent, 'next', SEOA, 71)
+  relate(independent, prep, 'next', SEOA, 71)
+  relate(prep, scene, 'next', SEOA, 71)
+  relate(given, magicIf, 'next', HANEUL, 93)
+  relate(system, chekhov, 'develops', DOYUN, 70)
+  relate(chekhov, gesture, 'includes', DOYUN, 69)
+  relate(system, brecht, 'opposes', SEOA, 60)
+  relate(brecht, alienation, 'includes', SEOA, 59)
+  relate(physical, grotowski, 'influences', HANEUL, 50)
+  relate(magicIf, adler, 'similar', SEOA, 45)
+  relate(m1, adler, 'related', SEOA, 40)
+  relate(m1, method, 'related', SEOA, 40)
+  relate(m2, physical, 'related', HANEUL, 20)
+  relate(m2, repetition, 'related', HANEUL, 20)
+
 
   return { fragments, links }
 }

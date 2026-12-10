@@ -7,6 +7,7 @@ import { CHALK, INK, TAPE_WHITE, withAlpha } from '@/lib/colors'
 import { otherEnd, type MapModel } from '@/lib/graph'
 import { displayThought } from '@/lib/keyword'
 import { escapeHtml } from '@/lib/misc'
+import { RELATIONS } from '@/lib/relations'
 import type { FragmentKind } from '@/lib/types'
 
 /*
@@ -14,6 +15,8 @@ import type { FragmentKind } from '@/lib/types'
  * - 키워드: 흰 테이프 + 마커 글씨. 아무도 잇지 않았으면 점선 자리만 (아직 안 붙인 테이프)
  * - 생각: 타자 친 쪽지 카드. 왼쪽 띠는 쓴 사람의 색
  * - 선: 이은 사람의 테이프 색. 같은 두 조각을 여러 사람이 이으면 선이 갈라져 휜다
+ *   관계 종류는 색이 아니라 화살표와 작은 글자(영향, 발전, 포함, 대립, 비슷함)로 보인다
+ * - 본문 링크: 노트 본문의 [[링크]]. 저장된 선이 없을 때만 가는 분필 선으로 그린다
  * - 선택: 흰 스포트라이트
  */
 
@@ -36,7 +39,17 @@ type NodeData = {
   radius: number
   layout?: Layout
 }
-type LinkData = { id: string; color: string; curvature: number; tip: string }
+type LinkData = {
+  id: string
+  color: string
+  curvature: number
+  tip: string
+  /** 'mention': 본문 속 [[링크]] */
+  kind: 'link' | 'mention'
+  /** 관계 글자 (그냥 이어짐이면 빈 칸) */
+  label: string
+  arrow: boolean
+}
 type GNode = NodeObject<NodeData>
 type GLink = LinkObject<NodeData, LinkData>
 
@@ -50,6 +63,8 @@ type Props = {
   model: MapModel
   selectedId: string | null
   pickingFromId: string | null
+  /** 목차 하나만 밝게 볼 때: 그 목차에 든 노트들 */
+  highlight: Set<string> | null
   meUid: string
   onNodeClick: (id: string) => void
   onBackgroundClick: () => void
@@ -60,6 +75,7 @@ export default function GraphCanvas({
   model,
   selectedId,
   pickingFromId,
+  highlight,
   meUid,
   onNodeClick,
   onBackgroundClick,
@@ -115,25 +131,51 @@ export default function GraphCanvas({
       const i = seen.get(pair) ?? 0
       seen.set(pair, i + 1)
       const who = l.createdBy.uid === meUid ? '내가' : `${escapeHtml(l.createdBy.name)}님이`
+      const r = RELATIONS[l.rel]
+      // 방향이 있으면 from에서 시작. 뒤집으면 휘는 방향도 뒤집어야 갈라진 선이 겹치지 않는다
+      const flip = r.directed && l.from === l.b
+      const curve = n === 1 ? 0 : (i - (n - 1) / 2) * 0.32
       return {
         id: l.id,
-        source: l.a,
-        target: l.b,
+        source: flip ? l.b : l.a,
+        target: flip ? l.a : l.b,
         color: model.colorOf(l.createdBy.uid),
-        curvature: n === 1 ? 0 : (i - (n - 1) / 2) * 0.32,
-        tip: `${who} 이은 선`,
+        curvature: flip ? -curve : curve,
+        tip: l.rel === 'related' ? `${who} 이은 선` : `${who} 이은 선 · ${r.label}`,
+        kind: 'link',
+        label: l.rel === 'related' ? '' : r.label,
+        arrow: r.directed && l.from !== null,
       }
     })
+    // 본문 링크는 같은 두 노트 사이에 저장된 선이 없을 때만
+    for (const m of model.mentions) {
+      if (groupSize.has(`${m.from}|${m.to}`) || groupSize.has(`${m.to}|${m.from}`)) continue
+      links.push({
+        id: `mention:${m.from}>${m.to}`,
+        source: m.from,
+        target: m.to,
+        color: CHALK,
+        curvature: 0,
+        tip: '본문 링크',
+        kind: 'mention',
+        label: '',
+        arrow: true,
+      })
+    }
     return { nodes, links }
   }, [model, meUid])
 
-  // 선택한 조각과 그 이웃만 밝게
+  // 선택한 조각과 그 이웃만 밝게. 선택이 없으면 목차 강조
   const focusSet = useMemo(() => {
-    if (!selectedId) return null
+    if (!selectedId) return highlight
     const set = new Set([selectedId])
     for (const l of model.linksOf.get(selectedId) ?? []) set.add(otherEnd(l, selectedId))
+    for (const m of model.mentions) {
+      if (m.from === selectedId) set.add(m.to)
+      if (m.to === selectedId) set.add(m.from)
+    }
     return set
-  }, [model, selectedId])
+  }, [model, selectedId, highlight])
 
   // 캔버스 크기는 감싸는 칸에 맞춘다
   useEffect(() => {
@@ -253,7 +295,7 @@ export default function GraphCanvas({
       const x = node.x - layout.w / 2
       const y = node.y - layout.h / 2
       ctx.save()
-      ctx.globalAlpha = focusSet && !focusSet.has(node.id) ? 0.5 : 1
+      ctx.globalAlpha = focusSet && !focusSet.has(node.id) ? (selectedId ? 0.5 : 0.22) : 1
       if (node.kind === 'keyword') drawKeyword(ctx, node, layout, x, y)
       else drawThought(ctx, node, layout, x, y)
       ctx.globalAlpha = 1
@@ -271,16 +313,67 @@ export default function GraphCanvas({
     ctx.fillRect(node.x - l.w / 2 - 4, node.y - l.h / 2 - 4, l.w + 8, l.h + 8)
   }, [])
 
-  const linkColor = useCallback(
-    (l: GLink) => {
-      if (!selectedId) return withAlpha(l.color, 0.88)
-      return endId(l.source) === selectedId || endId(l.target) === selectedId ? l.color : withAlpha(l.color, 0.12)
-    },
+  const touchesSelected = useCallback(
+    (l: GLink) => selectedId !== null && (endId(l.source) === selectedId || endId(l.target) === selectedId),
     [selectedId],
   )
+  const linkColor = useCallback(
+    (l: GLink) => {
+      const base = l.kind === 'mention' ? 0.32 : 0.88
+      if (!selectedId && highlight) {
+        return highlight.has(endId(l.source)) && highlight.has(endId(l.target)) ? withAlpha(l.color, base) : withAlpha(l.color, 0.08)
+      }
+      if (!selectedId) return withAlpha(l.color, base)
+      return touchesSelected(l) ? withAlpha(l.color, l.kind === 'mention' ? 0.7 : 1) : withAlpha(l.color, 0.12)
+    },
+    [selectedId, touchesSelected, highlight],
+  )
   const linkWidth = useCallback(
-    (l: GLink) => (selectedId && (endId(l.source) === selectedId || endId(l.target) === selectedId) ? 4 : 2.8),
-    [selectedId],
+    (l: GLink) => {
+      if (l.kind === 'mention') return touchesSelected(l) ? 1.6 : 1.1
+      return touchesSelected(l) ? 4 : 2.8
+    },
+    [touchesSelected],
+  )
+
+  /** 관계 글자: 선 가운데에 작은 쪽지로. 멀리서 볼 때는 선택한 노트의 선만 */
+  const drawLinkLabel = useCallback(
+    (l: GLink, ctx: CanvasRenderingContext2D, scale: number) => {
+      if (!l.label) return
+      if (scale < 0.9 && !touchesSelected(l)) return
+      if (selectedId && !touchesSelected(l)) return
+      if (!selectedId && highlight && !(highlight.has(endId(l.source)) && highlight.has(endId(l.target)))) return
+      const s = l.source
+      const t = l.target
+      if (typeof s !== 'object' || typeof t !== 'object' || s?.x === undefined || t?.x === undefined) return
+      const dx = t.x! - s.x
+      const dy = t.y! - s.y!
+      const len = Math.hypot(dx, dy)
+      // 휜 선(2차 곡선)의 한가운데: 직선 가운데에서 수직으로 곡률의 절반만큼
+      const a = Math.atan2(dy, dx) - Math.PI / 2
+      const d = (len * l.curvature) / 2
+      const x = (s.x + t.x!) / 2 + d * Math.cos(a)
+      const y = (s.y! + t.y!) / 2 + d * Math.sin(a)
+      const size = 9 / Math.min(scale, 1.4)
+      ctx.save()
+      ctx.font = `600 ${size}px ${TYPED_FONT}`
+      const w = ctx.measureText(l.label).width + size * 0.9
+      const h = size * 1.55
+      ctx.fillStyle = '#1e1e20'
+      ctx.strokeStyle = l.color
+      ctx.lineWidth = 1 / scale
+      ctx.beginPath()
+      if (typeof ctx.roundRect === 'function') ctx.roundRect(x - w / 2, y - h / 2, w, h, h / 2)
+      else ctx.rect(x - w / 2, y - h / 2, w, h)
+      ctx.fill()
+      ctx.stroke()
+      ctx.fillStyle = CHALK
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(l.label, x, y + size * 0.05)
+      ctx.restore()
+    },
+    [selectedId, touchesSelected, highlight],
   )
 
   const handleEngineStop = useCallback(() => {
@@ -306,6 +399,11 @@ export default function GraphCanvas({
           linkColor={linkColor}
           linkWidth={linkWidth}
           linkCurvature="curvature"
+          linkDirectionalArrowLength={(l) => (l.arrow ? (l.kind === 'mention' ? 5 : 9) : 0)}
+          linkDirectionalArrowRelPos={0.72}
+          linkDirectionalArrowColor={linkColor}
+          linkCanvasObjectMode={() => 'after'}
+          linkCanvasObject={drawLinkLabel}
           linkLabel={(l) => l.tip}
           linkHoverPrecision={6}
           onRenderFramePre={drawFloor}

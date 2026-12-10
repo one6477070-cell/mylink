@@ -1,5 +1,7 @@
 export const KEYWORD_MAX = 30
 export const THOUGHT_MAX = 500
+/** 개념 노트 본문 */
+export const BODY_MAX = 5000
 
 /** 화면에 보일 키워드: 앞의 #과 겹친 공백만 정리한다 */
 export function cleanKeyword(raw: string): string {
@@ -66,4 +68,25 @@ export function matchesQuery(text: string, query: string): boolean {
   const q = query.normalize('NFC').replace(/\s/g, '').toLowerCase()
   if (!q) return false
   return text.normalize('NFC').replace(/\s/g, '').toLowerCase().includes(q)
+}
+
+export type TextPart = { type: 'text'; text: string } | { type: 'link'; label: string; id: string }
+
+/**
+ * 본문을 글과 [[링크]]로 나눈다. 화면에서 링크만 눌리게 그리려고 쓴다.
+ * (#키워드는 연결은 되지만 글자는 그대로 둔다)
+ */
+export function splitLinks(text: string): TextPart[] {
+  const parts: TextPart[] = []
+  let last = 0
+  for (const m of text.matchAll(/\[\[([^[\]\n]+)\]\]/g)) {
+    const at = m.index ?? 0
+    if (at > last) parts.push({ type: 'text', text: text.slice(last, at) })
+    const label = cleanKeyword(m[1])
+    if (keywordKey(label)) parts.push({ type: 'link', label, id: keywordId(label) })
+    else parts.push({ type: 'text', text: m[0] })
+    last = at + m[0].length
+  }
+  if (last < text.length) parts.push({ type: 'text', text: text.slice(last) })
+  return parts
 }

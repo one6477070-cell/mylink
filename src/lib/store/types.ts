@@ -1,4 +1,4 @@
-import type { MapData, Person } from '../types'
+import type { MapData, Person, Relation } from '../types'
 
 export type Unsubscribe = () => void
 
@@ -28,11 +28,18 @@ export interface MapStore {
   addKeyword(user: Person, label: string, opts?: { asThrower?: boolean }): Promise<string>
   addThought(user: Person, text: string): Promise<string>
 
-  connect(user: Person, a: string, b: string): Promise<void>
+  /**
+   * 두 조각을 잇는다. 방향이 있는 관계는 from → to.
+   * 내가 이미 이은 두 조각이면 관계 종류만 바꾼다.
+   */
+  connect(user: Person, from: string, to: string, rel?: Relation): Promise<void>
   /** 내가 이은 선만 끊을 수 있다 */
   disconnect(user: Person, linkId: string): Promise<void>
   /** 내 조각과, 그 조각에 내가 이은 선을 함께 지운다 */
   removeFragment(user: Person, id: string): Promise<void>
+
+  /** 개념 노트 본문 고치기. 스터디원 누구나 고칠 수 있고, 마지막으로 고친 사람이 남는다 */
+  updateBody(user: Person, id: string, body: string): Promise<void>
 
   /** 체험 모드만: 예시 지도로 되돌리기 */
   resetDemo?(): void

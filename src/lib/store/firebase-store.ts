@@ -17,11 +17,13 @@ import {
   runTransaction,
   serverTimestamp,
   setDoc,
+  updateDoc,
   writeBatch,
   type DocumentData,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore'
-import { THOUGHT_MAX, cleanKeyword, keywordId, keywordKey, linkId, orderPair } from '../keyword'
+import { BODY_MAX, THOUGHT_MAX, cleanKeyword, keywordId, keywordKey, linkId, orderPair } from '../keyword'
+import { RELATIONS, toRelation } from '../relations'
 import type { Fragment, Link, Person } from '../types'
 import type { MapStore } from './types'
 
@@ -31,8 +33,9 @@ import type { MapStore } from './types'
  * spaces/{spaceId}                     작품(공간). 1단계는 main 하나
  *   secrets/join      { code }          초대 코드. 아무도 못 읽음, 콘솔에서 직접 만든다
  *   members/{uid}     { name, code, joinedAt }
- *   fragments/{id}    조각. 키워드는 id가 "k:정리된키워드"라서 같은 키워드는 한 문서로 모인다
- *   links/{id}        연결. id = "작은id__큰id__이은사람uid"
+ *   fragments/{id}    조각. 키워드(개념 노트)는 id가 "k:정리된키워드"라서 같은 키워드는 한 문서로 모인다
+ *                     개념 노트는 body(본문)와 updatedBy(마지막으로 고친 사람)를 가진다
+ *   links/{id}        연결. id = "작은id__큰id__이은사람uid". rel(관계 종류), from(화살표 시작)
  */
 
 const toMs = (v: unknown) =>
@@ -51,6 +54,8 @@ function toFragment(d: QueryDocumentSnapshot<DocumentData>): Fragment {
     createdAt: toMs(v.createdAt),
     updatedAt: toMs(v.updatedAt),
     throwers: v.throwers ?? {},
+    body: typeof v.body === 'string' ? v.body : '',
+    updatedBy: v.updatedBy ?? null,
   }
 }
 
@@ -62,8 +67,11 @@ function toLink(d: QueryDocumentSnapshot<DocumentData>): Link {
     b: String(v.b),
     createdBy: v.createdBy ?? UNKNOWN,
     createdAt: toMs(v.createdAt),
+    rel: toRelation(v.rel),
+    from: typeof v.from === 'string' ? v.from : null,
   }
 }
+
 
 /** 팀 모드: 구글 로그인 + Firestore. 팀 자료는 초대 코드로 들어온 멤버만 본다 */
 export function createFirebaseStore(options: FirebaseOptions, spaceId: string): MapStore {
@@ -158,6 +166,8 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
             updatedAt: serverTimestamp(),
             throwers: { [user.uid]: user.name },
             lastThrownAt: serverTimestamp(),
+            body: '',
+            updatedBy: null,
           })
           return
         }
@@ -181,20 +191,32 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         throwers: { [user.uid]: user.name },
+        body: '',
+        updatedBy: null,
       })
       return ref.id
     },
 
-    async connect(user, a, b) {
+    async connect(user, a, b, rel = 'related') {
       if (a === b) throw new Error('같은 조각끼리는 이을 수 없어요.')
+      const ref = doc(linksCol, linkId(a, b, user.uid))
+      const from = RELATIONS[rel].directed ? a : null
+      if (latestLinks.some((l) => l.id === ref.id)) {
+        await updateDoc(ref, { rel, from })
+        return
+      }
       const [x, y] = orderPair(a, b)
-      await setDoc(doc(linksCol, linkId(a, b, user.uid)), {
-        a: x,
-        b: y,
-        createdBy: user,
-        createdAt: serverTimestamp(),
+      await setDoc(ref, { a: x, b: y, createdBy: user, createdAt: serverTimestamp(), rel, from })
+    },
+
+    async updateBody(user, id, raw) {
+      await updateDoc(doc(fragmentsCol, id), {
+        body: raw.slice(0, BODY_MAX),
+        updatedBy: user,
+        updatedAt: serverTimestamp(),
       })
     },
+
 
     async disconnect(user, id) {
       const link = latestLinks.find((l) => l.id === id)

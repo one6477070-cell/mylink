@@ -8,11 +8,11 @@ import type { FragmentKind } from '@/lib/types'
 import { cn } from '@/lib/utils'
 
 const KINDS: { kind: FragmentKind; label: string }[] = [
-  { kind: 'keyword', label: '키워드' },
-  { kind: 'thought', label: '생각' },
+  { kind: 'keyword', label: '개념' },
+  { kind: 'thought', label: '메모' },
 ]
 
-/** 조각 던지기: 키워드 하나, 또는 생각 한 조각 */
+/** 노트 던지기: 개념 하나(개념 노트), 또는 짧은 메모 */
 export function Composer({
   onThrow,
   className,
@@ -47,7 +47,7 @@ export function Composer({
         e.preventDefault()
         void submit()
       }}
-      aria-label="조각 던지기"
+      aria-label="노트 던지기"
       className={cn(
         'absolute z-20 border-floor-line bg-floor-raised/95 backdrop-blur',
         'max-md:inset-x-0 max-md:bottom-0 max-md:border-t max-md:px-3 max-md:pb-[max(0.75rem,env(safe-area-inset-bottom))] max-md:pt-3',
@@ -56,7 +56,7 @@ export function Composer({
       )}
     >
       <div className="flex items-end gap-2">
-        <div role="radiogroup" aria-label="던질 조각 종류" className="flex h-10 shrink-0 items-center rounded-md border border-floor-line p-0.5">
+        <div role="radiogroup" aria-label="던질 노트 종류" className="flex h-10 shrink-0 items-center rounded-md border border-floor-line p-0.5">
           {KINDS.map(({ kind: k, label }) => (
             <button
               key={k}
@@ -79,8 +79,8 @@ export function Composer({
             onChange={(e) => setText(e.target.value)}
             onKeyDown={onKeyDown}
             maxLength={KEYWORD_MAX}
-            placeholder="키워드 하나"
-            aria-label="던질 키워드"
+            placeholder="개념 하나 (예: 정서 기억)"
+            aria-label="던질 개념"
             enterKeyHint="send"
           />
         ) : (
@@ -90,8 +90,8 @@ export function Composer({
             onKeyDown={onKeyDown}
             maxLength={THOUGHT_MAX}
             rows={2}
-            placeholder="생각 한 조각"
-            aria-label="던질 생각"
+            placeholder="메모 한 줄, 질문, 인용"
+            aria-label="던질 메모"
             enterKeyHint="send"
           />
         )}
@@ -99,9 +99,14 @@ export function Composer({
           던지기
         </Button>
       </div>
+      {kind === 'keyword' && (
+        <p className="mt-2 text-xs leading-relaxed text-chalk-dim">
+          개념 하나가 노트 하나예요. 던진 뒤 노트를 열어 본문을 쓰고 다른 개념과 이어요.
+        </p>
+      )}
       {kind === 'thought' && (
         <p className="mt-2 text-xs leading-relaxed text-chalk-dim">
-          [[키워드]]를 넣으면 그 키워드와 저절로 이어져요. 줄을 바꾸려면 Shift+Enter.
+          [[개념]]을 넣으면 그 개념 노트와 저절로 이어져요. 줄을 바꾸려면 Shift+Enter.
         </p>
       )}
     </form>

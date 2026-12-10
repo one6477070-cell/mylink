@@ -75,7 +75,7 @@ export default function MapScreen({ demo }: { demo: boolean }) {
   }
   if (!store || user === undefined) return <FullscreenMessage title="지도" body="지도를 펼치는 중이에요." />
   if (user === null) return <SignInGate store={store} />
-  if (!memberKnown) return <FullscreenMessage title="지도" body="팀 멤버인지 확인하는 중이에요." />
+  if (!memberKnown) return <FullscreenMessage title="지도" body="스터디원인지 확인하는 중이에요." />
   if (!isMember) {
     return <JoinGate store={store} user={user} onJoined={() => setMembership({ uid: user.uid, ok: true })} />
   }

@@ -54,6 +54,12 @@ service cloud.firestore {
           (ownedByMe() && writtenByMe())
           // 남이 먼저 던진 키워드에는 '나도 던졌다'만 더할 수 있다
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['throwers', 'lastThrownAt'])
+          // 개념 노트 본문은 스터디원 누구나 고친다. 고친 사람은 나로 남아야 한다
+          || (resource.data.kind == 'keyword'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'updatedBy', 'updatedAt'])
+              && request.resource.data.updatedBy.uid == request.auth.uid
+              && request.resource.data.body is string
+              && request.resource.data.body.size() <= 5000)
         );
         allow delete: if isMember(spaceId) && ownedByMe();
       }
@@ -62,9 +68,12 @@ service cloud.firestore {
       match /links/{linkId} {
         allow read: if isMember(spaceId);
         allow create: if isMember(spaceId) && writtenByMe();
-        allow update: if isMember(spaceId) && ownedByMe() && writtenByMe();
+        // 내 선의 관계 종류(rel)와 화살표 방향(from)만 바꿀 수 있다
+        allow update: if isMember(spaceId) && ownedByMe() && writtenByMe()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rel', 'from']);
         allow delete: if isMember(spaceId) && ownedByMe();
       }
+
     }
   }
 }

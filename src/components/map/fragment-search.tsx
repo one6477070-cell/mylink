@@ -9,7 +9,7 @@ import { cn } from '@/lib/utils'
 type Props = {
   model: MapModel
   onPick: (id: string) => void
-  /** 있으면, 맞는 키워드가 없을 때 "새 키워드로 던지고 잇기"를 보여 준다 */
+  /** 있으면, 맞는 개념이 없을 때 "새 개념으로 던지고 잇기"를 보여 준다 */
   onCreate?: (label: string) => void
   exclude?: Set<string>
   placeholder: string
@@ -79,7 +79,7 @@ export function FragmentSearch({ model, onPick, onCreate, exclude, placeholder, 
                 onClick={() => pick(f.id)}
                 className="flex w-full items-baseline gap-2 px-3 py-2 text-left hover:bg-white/5 focus-visible:bg-white/10 focus-visible:outline-none"
               >
-                <span className="shrink-0 text-xs text-chalk-dim">{f.kind === 'keyword' ? '키워드' : '생각'}</span>
+                <span className="shrink-0 text-xs text-chalk-dim">{f.kind === 'keyword' ? '개념' : '메모'}</span>
                 <span className={cn('truncate text-chalk', f.kind === 'keyword' && 'font-marker text-[18px]')}>
                   {fragmentLabel(f)}
                 </span>
@@ -93,11 +93,11 @@ export function FragmentSearch({ model, onPick, onCreate, exclude, placeholder, 
                 onClick={create}
                 className="w-full px-3 py-2 text-left text-chalk hover:bg-white/5 focus-visible:bg-white/10 focus-visible:outline-none"
               >
-                ‘{cleanKeyword(q)}’ 새 키워드로 던지고 잇기
+                ‘{cleanKeyword(q)}’ 새 개념으로 던지고 잇기
               </button>
             </li>
           )}
-          {results.length === 0 && !canCreate && <li className="px-3 py-2 text-sm text-chalk-dim">맞는 조각이 없어요</li>}
+          {results.length === 0 && !canCreate && <li className="px-3 py-2 text-sm text-chalk-dim">맞는 노트가 없어요</li>}
         </ul>
       )}
     </div>

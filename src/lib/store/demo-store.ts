@@ -1,10 +1,12 @@
-import { THOUGHT_MAX, cleanKeyword, keywordId, keywordKey, linkId, orderPair } from '../keyword'
+import { BODY_MAX, THOUGHT_MAX, cleanKeyword, keywordId, keywordKey, linkId, orderPair } from '../keyword'
+import { RELATIONS } from '../relations'
 import { newId } from '../misc'
 import type { Fragment, MapData } from '../types'
 import { DEMO_USER, createSeed, type DemoState } from './seed'
 import type { MapStore } from './types'
 
-const STORAGE_KEY = 'yeongyeol-jido:demo:v1'
+// v2: 연기론 스터디 예시 + 노트 본문·관계 종류
+const STORAGE_KEY = 'yeongyeol-jido:demo:v2'
 
 function load(): DemoState | null {
   try {
@@ -84,6 +86,8 @@ export function createDemoStore(): MapStore {
           createdAt: now,
           updatedAt: now,
           throwers: { [user.uid]: user.name },
+          body: '',
+          updatedBy: null,
         }
         commit({ ...state, fragments: { ...state.fragments, [id]: created } })
       } else if (opts?.asThrower !== false && !(user.uid in existing.throwers)) {
@@ -107,22 +111,36 @@ export function createDemoStore(): MapStore {
         createdAt: now,
         updatedAt: now,
         throwers: { [user.uid]: user.name },
+        body: '',
+        updatedBy: null,
       }
       commit({ ...state, fragments: { ...state.fragments, [id]: created } })
       return id
     },
 
-    async connect(user, a, b) {
+    async connect(user, a, b, rel = 'related') {
       if (a === b) throw new Error('같은 조각끼리는 이을 수 없어요.')
       if (!state.fragments[a] || !state.fragments[b]) throw new Error('이을 조각을 찾지 못했어요.')
       const id = linkId(a, b, user.uid)
-      if (state.links[id]) return
+      const from = RELATIONS[rel].directed ? a : null
+      const existing = state.links[id]
+      if (existing && existing.rel === rel && existing.from === from) return
       const [x, y] = orderPair(a, b)
-      commit({
-        ...state,
-        links: { ...state.links, [id]: { id, a: x, b: y, createdBy: user, createdAt: Date.now() } },
-      })
+      const link = existing
+        ? { ...existing, rel, from }
+        : { id, a: x, b: y, createdBy: user, createdAt: Date.now(), rel, from }
+      commit({ ...state, links: { ...state.links, [id]: link } })
     },
+
+    async updateBody(user, id, raw) {
+      const f = state.fragments[id]
+      if (!f || f.kind !== 'keyword') throw new Error('고칠 노트를 찾지 못했어요.')
+      const body = raw.slice(0, BODY_MAX)
+      if (body === f.body) return
+      const updated = { ...f, body, updatedBy: user, updatedAt: Date.now() }
+      commit({ ...state, fragments: { ...state.fragments, [id]: updated } })
+    },
+
 
     async disconnect(user, id) {
       const link = state.links[id]
@@ -144,7 +162,7 @@ export function createDemoStore(): MapStore {
           ([, l]) => !((l.a === id || l.b === id) && l.createdBy.uid === user.uid),
         ),
       )
-      commit({ fragments, links })
+      commit({ ...state, fragments, links })
     },
 
     resetDemo() {
