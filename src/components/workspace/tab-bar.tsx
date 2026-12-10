@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarDays, FileText, Network, NotebookPen, PanelLeft, PanelRight, StickyNote, Waypoints, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, FileText, Network, NotebookPen, PanelLeft, PanelRight, StickyNote, Waypoints, X, type LucideIcon } from 'lucide-react'
 import { fragmentLabel } from '@/lib/graph'
 import { cn } from '@/lib/utils'
 import { useWs, type Tab } from './context'
@@ -26,6 +26,10 @@ export function TabBar({
   rightOpen,
   onToggleLeft,
   onToggleRight,
+  canBack,
+  canForward,
+  onBack,
+  onForward,
 }: {
   tabs: Tab[]
   activeKey: string
@@ -35,6 +39,10 @@ export function TabBar({
   rightOpen: boolean
   onToggleLeft: () => void
   onToggleRight: () => void
+  canBack: boolean
+  canForward: boolean
+  onBack: () => void
+  onForward: () => void
 }) {
   const ws = useWs()
   return (
@@ -49,6 +57,8 @@ export function TabBar({
       >
         <PanelLeft className="size-[18px]" strokeWidth={1.75} />
       </button>
+      <NavButton label="뒤로 (Alt+←)" disabled={!canBack} onClick={onBack} icon={ArrowLeft} />
+      <NavButton label="앞으로 (Alt+→)" disabled={!canForward} onClick={onForward} icon={ArrowRight} />
       <div role="tablist" aria-label="열린 탭" className="thin-scroll flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto">
         {tabs.map((t) => {
           const { title, icon: Icon } = tabTitle(t, ws)
@@ -101,5 +111,20 @@ export function TabBar({
         <PanelRight className="size-[18px]" strokeWidth={1.75} />
       </button>
     </div>
+  )
+}
+
+function NavButton({ label, disabled, onClick, icon: Icon }: { label: string; disabled: boolean; onClick: () => void; icon: LucideIcon }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={label}
+      className="mb-1 flex size-8 shrink-0 items-center justify-center rounded-md text-ink-2 hover:bg-hover hover:text-ink disabled:pointer-events-none disabled:opacity-30"
+    >
+      <Icon className="size-[18px]" strokeWidth={1.75} />
+    </button>
   )
 }

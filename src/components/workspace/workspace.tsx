@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { buildModel } from '@/lib/graph'
 import { cleanKeyword, keywordId, keywordKey } from '@/lib/keyword'
 import { describeError } from '@/lib/misc'
@@ -35,6 +35,12 @@ function toTab(t: TabInput): Tab {
   if (t.kind === 'structure') return { key: 'structure', kind: 'structure' }
   if (t.kind === 'calendar') return { key: 'calendar', kind: 'calendar' }
   return GRAPH_TAB
+}
+
+function toInput(t: Tab): TabInput {
+  if (t.kind === 'note') return { kind: 'note', id: t.id }
+  if (t.kind === 'journal') return { kind: 'journal', date: t.date, uid: t.uid }
+  return { kind: t.kind }
 }
 
 function useNarrow(): boolean {
@@ -87,7 +93,19 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
     [say],
   )
 
-  const open = useCallback(
+  // 뒤로·앞으로: 이 화면 안에서 지나온 탭과 노트 (브라우저 주소는 바꾸지 않는다)
+  const history = useRef<{ list: TabInput[]; at: number }>({ list: [{ kind: 'graph' }], at: 0 })
+  const [nav, setNav] = useState({ back: false, forward: false })
+  const syncNav = () => setNav({ back: history.current.at > 0, forward: history.current.at < history.current.list.length - 1 })
+  const record = (input: TabInput) => {
+    const h = history.current
+    if (tabKey(h.list[h.at]) === tabKey(input)) return
+    h.list = [...h.list.slice(0, h.at + 1), input].slice(-100)
+    h.at = h.list.length - 1
+    syncNav()
+  }
+
+  const show = useCallback(
     (input: TabInput, opts?: { newTab?: boolean }) => {
       const tab = toTab(input)
       if (tab.kind === 'note') setSelectedId(tab.id)
@@ -104,6 +122,30 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
     },
     [activeKey, narrow, setPrefs],
   )
+
+  const open = useCallback(
+    (input: TabInput, opts?: { newTab?: boolean }) => {
+      record(input)
+      show(input, opts)
+    },
+    // record는 ref만 만진다
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [show],
+  )
+
+  const step = (d: -1 | 1) => {
+    const h = history.current
+    const at = h.at + d
+    if (at < 0 || at >= h.list.length) return
+    h.at = at
+    syncNav()
+    show(h.list[at])
+  }
+  const activate = (key: string) => {
+    const t = tabs.find((x) => x.key === key)
+    if (t) record(toInput(t))
+    setActiveKey(key)
+  }
 
   const openTitle = useCallback(
     (title: string) => {
@@ -130,16 +172,43 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
     if (key === activeKey) setActiveKey((next[i - 1] ?? next[0] ?? GRAPH_TAB).key)
   }
 
+  const stepRef = useRef(step)
+  useEffect(() => {
+    stepRef.current = step
+  })
+
   // ⌘O·⌘K 노트 찾기, ⌘W 탭 닫기는 브라우저와 겹치므로 쓰지 않는다
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && (e.key === 'o' || e.key === 'k')) {
         e.preventDefault()
         setQuick(true)
+        return
+      }
+      const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable]')
+      if (typing) return
+      // Alt+←/→ 또는 ⌘[ ⌘] : 뒤로·앞으로
+      if ((e.altKey && e.key === 'ArrowLeft') || ((e.metaKey || e.ctrlKey) && e.key === '[')) {
+        e.preventDefault()
+        stepRef.current(-1)
+      } else if ((e.altKey && e.key === 'ArrowRight') || ((e.metaKey || e.ctrlKey) && e.key === ']')) {
+        e.preventDefault()
+        stepRef.current(1)
+      }
+    }
+    // 마우스 옆 버튼(뒤로·앞으로)
+    const onMouse = (e: MouseEvent) => {
+      if (e.button === 3 || e.button === 4) {
+        e.preventDefault()
+        stepRef.current(e.button === 3 ? -1 : 1)
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('mouseup', onMouse)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('mouseup', onMouse)
+    }
   }, [])
 
   const ws: WorkspaceValue = {
@@ -193,7 +262,11 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
             <TabBar
               tabs={tabs}
               activeKey={active.key}
-              onActivate={setActiveKey}
+              onActivate={activate}
+              canBack={nav.back}
+              canForward={nav.forward}
+              onBack={() => step(-1)}
+              onForward={() => step(1)}
               onClose={closeTab}
               leftOpen={prefs.leftOpen}
               rightOpen={prefs.rightOpen}
