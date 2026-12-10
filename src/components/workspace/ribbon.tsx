@@ -51,7 +51,7 @@ export function Ribbon({ activeKind, onNewNote }: { activeKind: string; onNewNot
   return (
     <nav aria-label="바로 가기" className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-app py-2">
       <RibbonButton icon={Waypoints} label="그래프 뷰" active={activeKind === 'graph'} onClick={() => ws.open({ kind: 'graph' })} />
-      <RibbonButton icon={Network} label="구조 보기 (위계·흐름)" active={activeKind === 'structure'} onClick={() => ws.open({ kind: 'structure' })} />
+      <RibbonButton icon={Network} label="구조 보기 (시스템별 칸)" active={activeKind === 'structure'} onClick={() => ws.open({ kind: 'structure' })} />
       <RibbonButton icon={CalendarDays} label="공유 캘린더" active={activeKind === 'calendar'} onClick={() => ws.open({ kind: 'calendar' })} />
       <RibbonButton
         icon={NotebookPen}
