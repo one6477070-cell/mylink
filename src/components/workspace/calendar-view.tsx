@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Clock, LayoutDashboard, MapPin, MessageSquar
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input, Textarea } from '@/components/ui/input'
-import { dayTitle, fromKey, monthGrid, todayKey, weekday } from '@/lib/dates'
+import { addDays, dayTitle, fromKey, monthGrid, todayKey, weekday } from '@/lib/dates'
 import { byTime, timeLabel } from '@/lib/events'
 import { displayThought } from '@/lib/keyword'
 import type { CalEvent, EventInput, Journal } from '@/lib/types'
@@ -276,10 +276,18 @@ function EventForm({ day, event, onDone }: { day: string; event: CalEvent | null
       : { date: day, start: '19:00', end: '21:00', title: '', place: '', memo: '' },
   )
   const allDay = v.start === null
+  // 새 일정만: 고른 요일마다 끝나는 날까지 같은 일정을 한 번에 올린다
+  const [repeat, setRepeat] = useState(false)
+  const [days, setDays] = useState<number[]>(() => [fromKey(day).getDay()])
+  const [until, setUntil] = useState(() => addDays(day, 27))
+  const dates = repeat && !event ? repeatDates(v.date, until, days) : [v.date]
   const save = async () => {
     const ok = await ws.run(
-      () => (event ? ws.store.updateEvent(ws.user, event.id, v) : ws.store.addEvent(ws.user, v).then(() => undefined)),
-      event ? '일정을 고쳤어요' : '일정을 올렸어요',
+      async () => {
+        if (event) return ws.store.updateEvent(ws.user, event.id, v)
+        for (const date of dates) await ws.store.addEvent(ws.user, { ...v, date })
+      },
+      event ? '일정을 고쳤어요' : dates.length > 1 ? `일정 ${dates.length}개를 올렸어요` : '일정을 올렸어요',
     )
     if (ok) onDone()
   }
@@ -311,11 +319,37 @@ function EventForm({ day, event, onDone }: { day: string; event: CalEvent | null
           <Input type="time" value={v.end ?? ''} onChange={(e) => setV({ ...v, end: e.target.value || null })} aria-label="끝 시간" className="w-auto" />
         </div>
       )}
+      {!event && (
+        <div className="space-y-1.5">
+          <label className="flex items-center gap-1.5 text-sm text-ink-2">
+            <input type="checkbox" checked={repeat} onChange={(e) => {
+                setRepeat(e.target.checked)
+                if (e.target.checked && v.date) setDays([fromKey(v.date).getDay()])
+              }} className="size-4 accent-[var(--accent)]" />
+            매주 반복
+          </label>
+          {repeat && (
+            <>
+              <div className="flex flex-wrap gap-1" role="group" aria-label="반복 요일">
+                {REPEAT_DAYS.map(([n, label]) => (
+                  <FilterChip key={n} active={days.includes(n)} onClick={() => setDays(days.includes(n) ? days.filter((d) => d !== n) : [...days, n])}>
+                    {label}
+                  </FilterChip>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5 text-sm text-ink-2">
+                <Input type="date" value={until} min={v.date} onChange={(e) => setUntil(e.target.value)} aria-label="반복 끝나는 날" className="w-auto" />
+                까지 · {dates.length}개{dates.length >= REPEAT_MAX && ` (한 번에 ${REPEAT_MAX}개까지)`}
+              </div>
+            </>
+          )}
+        </div>
+      )}
       <Input value={v.place} onChange={(e) => setV({ ...v, place: e.target.value })} placeholder="장소 (선택)" aria-label="장소" maxLength={60} />
       <Textarea value={v.memo} onChange={(e) => setV({ ...v, memo: e.target.value })} placeholder="메모 (선택): 읽어 올 것, 준비물" aria-label="메모" rows={2} maxLength={500} />
       <div className="flex gap-1.5">
-        <Button size="sm" type="submit" disabled={!v.title.trim()}>
-          {event ? '고치기' : '올리기'}
+        <Button size="sm" type="submit" disabled={!v.title.trim() || dates.length === 0}>
+          {event ? '고치기' : dates.length > 1 ? `${dates.length}개 올리기` : '올리기'}
         </Button>
         <Button size="sm" variant="ghost" onClick={onDone}>
           그만두기
@@ -323,6 +357,19 @@ function EventForm({ day, event, onDone }: { day: string; event: CalEvent | null
       </div>
     </form>
   )
+}
+
+const REPEAT_MAX = 100
+const REPEAT_DAYS: [number, string][] = [[1, '월'], [2, '화'], [3, '수'], [4, '목'], [5, '금'], [6, '토'], [0, '일']]
+
+/** from부터 until까지 고른 요일에 해당하는 날짜들 (최대 REPEAT_MAX개) */
+function repeatDates(from: string, until: string, days: number[]): string[] {
+  const out: string[] = []
+  if (!from || !until) return out
+  for (let d = from; d <= until && out.length < REPEAT_MAX; d = addDays(d, 1)) {
+    if (days.includes(fromKey(d).getDay())) out.push(d)
+  }
+  return out
 }
 
 /** 일지 모아보기: 사람별로 거르고, 날짜 최신순 */
