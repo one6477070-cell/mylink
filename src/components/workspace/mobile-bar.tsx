@@ -92,7 +92,7 @@ export function MobileBar({ activeKind, onNewNote }: { activeKind: string; onNew
       <nav
         aria-label="바로 가기"
         className={cn(
-          'flex h-[calc(3.5rem+env(safe-area-inset-bottom))] shrink-0 items-stretch border-t border-line bg-app pb-[env(safe-area-inset-bottom)]',
+          'flex h-[calc(3.5rem+var(--safe-bottom))] shrink-0 items-stretch border-t border-line bg-app pb-[var(--safe-bottom)]',
           scroll && 'no-scrollbar snap-x overflow-x-auto overscroll-x-contain',
         )}
       >
@@ -108,7 +108,7 @@ export function MobileBar({ activeKind, onNewNote }: { activeKind: string; onNew
       {sheet && (
         <>
           <div className="fixed inset-0 z-40 bg-black/20" onPointerDown={() => setSheet(null)} />
-          <div role="dialog" aria-label={sheet === 'more' ? '더 보기' : '내 계정'} className="thin-scroll fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-line bg-raised p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] text-sm shadow-xl">
+          <div role="dialog" aria-label={sheet === 'more' ? '더 보기' : '내 계정'} className="thin-scroll fixed inset-x-0 bottom-0 z-50 max-h-[80dvh] overflow-y-auto rounded-t-2xl border-t border-line bg-raised p-4 pb-[calc(1rem+var(--safe-bottom))] text-sm shadow-xl">
             {inSheet.length > 0 && (
               <div className="mb-4 grid grid-cols-4 gap-1 border-b border-line pb-4">
                 {inSheet.map((d) => (

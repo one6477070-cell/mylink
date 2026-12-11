@@ -116,6 +116,25 @@ html[data-theme='dark'] {
 }
 
 /* 얇은 스크롤바 */
+/*
+ * 화면 가장자리 여백 (아이폰 상태 표시줄·홈 막대).
+ * 아이폰 홈 화면 앱은 iOS 26 이후 env(safe-area-inset-*)가 0으로 나오는데도 위에 흐린 상태 표시줄이 겹쳐
+ * 위 탭 줄이 흐려 보이고 아래 줄이 홈 막대와 겹친다 (사용자 제보 2026-12-12, WebKit 버그 301994).
+ * 그래서 아이폰 홈 화면 앱에서만 최소 여백을 둔다. 브라우저 탭이나 안드로이드는 env 값 그대로.
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    :root {
+      --safe-top: max(env(safe-area-inset-top, 0px), 52px);
+      --safe-bottom: max(env(safe-area-inset-bottom, 0px), 20px);
+    }
+  }
+}
+
 /* 휴대폰 아래 줄처럼 손가락으로 미는 줄: 스크롤 막대를 숨긴다 */
 .no-scrollbar {
   scrollbar-width: none;

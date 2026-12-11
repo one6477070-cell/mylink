@@ -37,7 +37,7 @@
 - 배우 페이지는 자유 형식(틀 없음). 양식은 사용자가 필요하면 나중에 더한다.
 - 긴 글(노트 본문·일지·배우 페이지·매뉴얼)은 쓰는 대로 저장한다 (`workspace/autosave.ts`). 쓴 글을 버리는 버튼은 두지 않는다 (사용자 제보: 글이 사라져요).
 - '새' 표시는 강조색 작은 글자 하나로만. 본 때는 보는 사람의 기록이라 localStorage에만 (`workspace/seen.ts`).
-- 휴대폰(767px 이하)은 리본·상태 줄 대신 아래 탭 줄 (`workspace/mobile-bar.tsx`). 기본은 옆으로 밀기, '더 보기' 방식·칸 순서·숨기기는 계정별 화면 설정(`mobileStyle/mobileOrder/mobileHidden`, 사용자 요청 2026-12-12). 홈 화면 앱에서 가려지지 않게 높이에 `env(safe-area-inset-bottom)`을 더한다.
+- 휴대폰(767px 이하)은 리본·상태 줄 대신 아래 탭 줄 (`workspace/mobile-bar.tsx`). 기본은 옆으로 밀기, '더 보기' 방식·칸 순서·숨기기는 계정별 화면 설정(`mobileStyle/mobileOrder/mobileHidden`, 사용자 요청 2026-12-12). 홈 화면 앱에서 가려지지 않게 위·아래 여백은 `--safe-top/--safe-bottom`(globals.css, 아이폰 홈 화면 앱은 최소 52px/20px)을 쓴다.
 
 # 명령어
 
