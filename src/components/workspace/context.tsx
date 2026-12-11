@@ -4,6 +4,7 @@ import { createContext, useContext } from 'react'
 import type { MapModel } from '@/lib/graph'
 import type { MapStore } from '@/lib/store/types'
 import type { Person } from '@/lib/types'
+import type { NewsItem, Seen } from './seen'
 
 /** 가운데 탭. 맨 앞 '그래프'는 닫을 수 없다 */
 export type Tab =
@@ -16,6 +17,7 @@ export type Tab =
   | { key: 'board'; kind: 'board' }
   | { key: 'manual'; kind: 'manual' }
   | { key: string; kind: 'actor'; uid: string }
+  | { key: 'activity'; kind: 'activity' }
 
 export type TabInput =
   | { kind: 'graph' }
@@ -28,6 +30,8 @@ export type TabInput =
   | { kind: 'board' }
   | { kind: 'manual' }
   | { kind: 'actor'; uid: string }
+  /** 새 소식: 마지막으로 본 뒤 다른 사람이 한 것 */
+  | { kind: 'activity' }
 
 /** '이 훈련에 피드백 남기기'에서 보관함 입력을 미리 채울 값 */
 export type FeedbackPreset = { date: string; to?: Person; eventId?: string | null }
@@ -76,6 +80,19 @@ export type Workspace = {
   feedbackPreset: FeedbackPreset | null
   /** 일지·피드백을 최근 것만 받았을 때: 전부 불러오기 */
   loadAll: (() => void) | null
+  /** 마지막으로 본 뒤 다른 사람이 한 것 (새것부터) */
+  news: NewsItem[]
+  /** 칸을 이번에 열기 직전에 마지막으로 본 때: 칸 안의 '새' 표시 기준 */
+  since: Seen
+  /** 이름 바꾸기 창 열기 */
+  openName: () => void
+  /** 멤버 관리 창 열기 */
+  openMembers: () => void
+}
+
+/** 다른 사람이 쓴 것 중 칸을 열기 전에 못 본 것인지 */
+export function isNew(ws: Workspace, section: keyof Seen, by: Person, at: number): boolean {
+  return by.uid !== ws.user.uid && at > ws.since[section]
 }
 
 export const WorkspaceContext = createContext<Workspace | null>(null)

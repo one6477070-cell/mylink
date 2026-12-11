@@ -28,6 +28,12 @@ import { StatusBar } from './status-bar'
 import { StructureView } from './structure-view'
 import { TabBar } from './tab-bar'
 import { TrashDialog } from './trash-dialog'
+import { ActivityView } from './activity-view'
+import { NameDialog, WelcomeDialog, isWelcomed } from './welcome'
+import { MembersDialog } from './members-dialog'
+import { MobileBar } from './mobile-bar'
+import { OfflineNotice } from './offline'
+import { SECTIONS, newsSince, useSeen, type Section } from './seen'
 
 type Toast = { id: number; text: string; tone: 'info' | 'error'; action?: { label: string; run: () => void } }
 
@@ -43,7 +49,17 @@ function toTab(t: TabInput): Tab {
   if (t.kind === 'board') return { key: 'board', kind: 'board' }
   if (t.kind === 'manual') return { key: 'manual', kind: 'manual' }
   if (t.kind === 'actor') return { key, kind: 'actor', uid: t.uid }
+  if (t.kind === 'activity') return { key: 'activity', kind: 'activity' }
   return GRAPH_TAB
+}
+
+/** 이 탭을 열면 '봤다'고 적을 칸 */
+function sectionsOf(kind: Tab['kind']): Section[] {
+  if (kind === 'feedback') return ['feedback']
+  if (kind === 'board') return ['board']
+  if (kind === 'calendar') return ['calendar', 'journals']
+  if (kind === 'activity') return SECTIONS
+  return []
 }
 
 function toInput(t: Tab): TabInput {
@@ -94,6 +110,12 @@ export function Workspace({
   const [newNote, setNewNote] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
   const [feedbackPreset, setFeedbackPreset] = useState<FeedbackPreset | null>(null)
+  const { seen, since, mark } = useSeen(user.uid)
+  const news = useMemo(() => newsSince(model, user.uid, seen), [model, user.uid, seen])
+  // 처음 들어온 사람에게 이름과 첫걸음 안내 (팀 모드, 이 브라우저에서 한 번)
+  const [welcome, setWelcome] = useState(() => store.mode === 'team' && !isWelcomed(user.uid))
+  const [nameOpen, setNameOpen] = useState(false)
+  const [membersOpen, setMembersOpen] = useState(false)
 
   const active = tabs.find((t) => t.key === activeKey) ?? GRAPH_TAB
 
@@ -159,6 +181,8 @@ export function Workspace({
     (input: TabInput, opts?: { newTab?: boolean }) => {
       const tab = toTab(input)
       if (tab.kind === 'note') setSelectedId(tab.id)
+      const sections = sectionsOf(tab.kind)
+      if (sections.length) mark(sections)
       setTabs((old) => {
         // 이미 열린 탭이면 그 탭으로 (피드백 보관함은 거르는 사람이 바뀔 수 있어 새 값으로)
         if (old.some((t) => t.key === tab.key)) return old.map((t) => (t.key === tab.key ? tab : t))
@@ -172,7 +196,7 @@ export function Workspace({
       setActiveKey(tab.key)
       if (narrow) setPrefs({ leftOpen: false, rightOpen: false })
     },
-    [activeKey, narrow, setPrefs],
+    [activeKey, narrow, setPrefs, mark],
   )
 
   const open = useCallback(
@@ -195,7 +219,11 @@ export function Workspace({
   }
   const activate = (key: string) => {
     const t = tabs.find((x) => x.key === key)
-    if (t) record(toInput(t))
+    if (t) {
+      record(toInput(t))
+      const sections = sectionsOf(t.kind)
+      if (sections.length) mark(sections)
+    }
     setActiveKey(key)
   }
 
@@ -286,6 +314,10 @@ export function Workspace({
     },
     feedbackPreset,
     loadAll: onLoadAll ?? null,
+    news,
+    since,
+    openName: () => setNameOpen(true),
+    openMembers: () => setMembersOpen(true),
   }
 
   // 사이드바가 따라가는 노트: 열린 노트 탭, 그래프에서는 고른 노트
@@ -307,7 +339,7 @@ export function Workspace({
     <WorkspaceContext.Provider value={ws}>
       <div className="flex h-dvh flex-col overflow-hidden bg-app text-ink">
         <div className="flex min-h-0 flex-1">
-          <Ribbon activeKind={active.kind} onNewNote={() => setNewNote(true)} />
+          {!narrow && <Ribbon activeKind={active.kind} onNewNote={() => setNewNote(true)} />}
 
           {!narrow && prefs.leftOpen && (
             <>
@@ -346,6 +378,7 @@ export function Workspace({
               {active.kind === 'board' && <div className="absolute inset-0"><BoardView /></div>}
               {active.kind === 'manual' && <div className="absolute inset-0"><ManualView /></div>}
               {active.kind === 'actor' && <div className="absolute inset-0"><ActorView key={active.uid} uid={active.uid} /></div>}
+              {active.kind === 'activity' && <div className="absolute inset-0"><ActivityView /></div>}
             </div>
           </main>
 
@@ -358,7 +391,8 @@ export function Workspace({
             </>
           )}
         </div>
-        <StatusBar noteId={currentId} notice={notice} />
+        <OfflineNotice team={store.mode === 'team'} />
+        {narrow ? <MobileBar activeKind={active.kind} onNewNote={() => setNewNote(true)} /> : <StatusBar noteId={currentId} notice={notice} />}
 
         {/* 휴대폰: 사이드바는 위로 덮는 서랍 */}
         {narrow && (prefs.leftOpen || prefs.rightOpen) && (
@@ -378,13 +412,16 @@ export function Workspace({
         {quick && <QuickSwitcher onClose={() => setQuick(false)} />}
         {newNote && <NewNoteDialog onClose={() => setNewNote(false)} />}
         {trashOpen && <TrashDialog onClose={() => setTrashOpen(false)} />}
+        {welcome && <WelcomeDialog onClose={() => setWelcome(false)} />}
+        {nameOpen && <NameDialog onClose={() => setNameOpen(false)} />}
+        {membersOpen && <MembersDialog onClose={() => setMembersOpen(false)} />}
 
         {toast && (
           <div
             key={toast.id}
             role={toast.tone === 'error' ? 'alert' : 'status'}
             className={cn(
-              'fixed bottom-10 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border bg-raised px-4 py-2 text-sm shadow-[0_8px_24px_rgb(40_30_20/0.14)]',
+              'fixed bottom-16 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border bg-raised px-4 py-2 text-sm shadow-[0_8px_24px_rgb(40_30_20/0.14)]',
               toast.tone === 'error' ? 'border-danger/50 text-danger' : 'border-line text-ink',
             )}
           >

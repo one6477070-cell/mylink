@@ -8,7 +8,8 @@ import { journalId, todayKey } from '@/lib/dates'
 import { BODY_MAX } from '@/lib/keyword'
 import type { Feedback, FeedbackInput, Person } from '@/lib/types'
 import { EventSelect, FilterChip, PersonName, PersonSelect, ViewHeader, shortDay } from './bits'
-import { useWs, type FeedbackPreset } from './context'
+import { isNew, useWs, type FeedbackPreset } from './context'
+import { Replies } from './replies'
 import { LinkEditor } from './link-editor'
 import { Markdown } from './markdown'
 
@@ -91,6 +92,15 @@ export function FeedbackView({ uid }: { uid: string | null }) {
           {mode === 'person' && `${whoName ?? ''}님에게 온 피드백 ${list.length}개`}
         </p>
 
+        {ws.loadAll && (
+          <p className="mt-1 text-xs text-ink-3">
+            최근 기록만 불러왔어요 ({ws.model.since}부터).{' '}
+            <button type="button" className="text-accent hover:underline" onClick={ws.loadAll}>
+              전부 불러오기
+            </button>
+          </p>
+        )}
+
         {list.length === 0 && (
           <p className="mt-6 rounded-lg border border-dashed border-line-strong px-4 py-6 text-sm text-ink-2">
             아직 피드백이 없어요. 훈련이 끝나면 들은 말, 해 준 말을 여기에 남겨 보세요.
@@ -135,6 +145,7 @@ function FeedbackCard({ f, onEdit }: { f: Feedback; onEdit: () => void }) {
         <PersonName person={f.createdBy} />
         <span className="text-ink-3">→</span>
         <PersonName person={f.to} className="font-semibold text-ink" />
+        {isNew(ws, 'feedback', f.createdBy, f.createdAt) && <span className="rounded bg-accent-soft px-1.5 text-[11px] font-semibold text-accent">새</span>}
         <span className="flex-1" />
         {mine && (
           <span className="flex gap-0.5">
@@ -176,6 +187,7 @@ function FeedbackCard({ f, onEdit }: { f: Feedback; onEdit: () => void }) {
           )}
         </p>
       )}
+      <Replies target="feedback" targetId={f.id} className="mt-2 border-t border-line pt-2" />
     </article>
   )
 }

@@ -353,6 +353,14 @@ function Archive() {
         ))}
         <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="일지 안에서 찾기" aria-label="일지 안에서 찾기" className="ml-auto h-8 w-48" />
       </div>
+      {ws.loadAll && (
+        <p className="mt-2 text-xs text-ink-3">
+          최근 일지만 불러왔어요 ({ws.model.since}부터).{' '}
+          <button type="button" className="text-accent hover:underline" onClick={ws.loadAll}>
+            전부 불러오기
+          </button>
+        </p>
+      )}
       {list.length === 0 ? (
         <div className="mt-6 text-sm text-ink-2">
           <p>{ws.model.journals.length === 0 ? '아직 쓴 일지가 없어요.' : '조건에 맞는 일지가 없어요.'}</p>

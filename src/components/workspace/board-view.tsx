@@ -10,7 +10,8 @@ import { BODY_MAX, displayThought, keywordId } from '@/lib/keyword'
 import type { Post, PostInput, PostKind } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { EventSelect, FilterChip, PersonName, ViewHeader, shortDay } from './bits'
-import { useWs } from './context'
+import { isNew, useWs } from './context'
+import { Replies } from './replies'
 import { LinkEditor } from './link-editor'
 import { Markdown } from './markdown'
 
@@ -97,6 +98,7 @@ function snippet(body: string): string {
 function PostCard({ post, active, onOpen }: { post: Post; active: boolean; onOpen: () => void }) {
   const ws = useWs()
   const note = post.noteId ? ws.model.byId.get(post.noteId) : null
+  const replyCount = ws.model.repliesOf.get(`post:${post.id}`)?.length ?? 0
   return (
     <div
       role="button"
@@ -115,13 +117,17 @@ function PostCard({ post, active, onOpen }: { post: Post; active: boolean; onOpe
         note && 'bg-surface',
       )}
     >
-      <p className="text-xs text-ink-3">{POST_KINDS[post.kind].label}</p>
+      <p className="flex items-center gap-1.5 text-xs text-ink-3">
+        {POST_KINDS[post.kind].label}
+        {isNew(ws, 'board', post.createdBy, post.createdAt) && <span className="rounded bg-accent-soft px-1.5 text-[11px] font-semibold text-accent">새</span>}
+      </p>
       <p className={cn('mt-1 text-lg font-semibold leading-snug break-keep', note ? 'text-ink-2' : 'text-ink')}>{post.title}</p>
       {post.body && <p className="mt-1.5 line-clamp-3 text-[13px] leading-relaxed text-ink-2">{snippet(post.body)}</p>}
       <span className="flex-1" />
       <p className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-3">
         <PersonName person={post.createdBy} />
         <span>{shortDay(post.date)}</span>
+        {replyCount > 0 && <span>답글 {replyCount}</span>}
         {note && (
           <button
             type="button"
@@ -210,6 +216,10 @@ function PostDetail({ post, onEdit, onClose }: { post: Post; onEdit: () => void;
           <Markdown text={post.body} exists={(x) => ws.model.byId.has(x)} onLink={(t) => ws.openTitle(t)} />
         </div>
       )}
+      <div className="mt-4 border-t border-line pt-3">
+        <p className="mb-1.5 text-xs font-semibold text-ink-3">답글</p>
+        <Replies target="post" targetId={post.id} />
+      </div>
       <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">
         {note ? (
           <Button size="sm" variant="outline" onClick={() => ws.open({ kind: 'note', id: note.id })}>

@@ -3,6 +3,7 @@
 import {
   ArrowLeft,
   ArrowRight,
+  Bell,
   BookOpenText,
   CalendarDays,
   FileText,
@@ -29,6 +30,7 @@ export function tabTitle(t: Tab, ws: ReturnType<typeof useWs>): { title: string;
   if (t.kind === 'feedback') return { title: '피드백 보관함', icon: MessageSquareText }
   if (t.kind === 'board') return { title: '이야기거리 판', icon: LayoutDashboard }
   if (t.kind === 'manual') return { title: '스터디 매뉴얼', icon: BookOpenText }
+  if (t.kind === 'activity') return { title: '새 소식', icon: Bell }
   if (t.kind === 'actor') {
     const name = t.uid === ws.user.uid ? '내' : `${ws.model.people.find((p) => p.uid === t.uid)?.name ?? ''}`
     return { title: `${name} 배우 페이지`, icon: SquareUserRound }

@@ -1,6 +1,6 @@
 'use client'
 
-import { BookOpen, Pencil } from 'lucide-react'
+import { BookOpen, Lock, LockOpen, Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { MANUAL_TEMPLATE } from '@/lib/entries'
@@ -23,7 +23,13 @@ export function ManualView() {
   // 내가 고치는 동안 다른 사람이 저장했는지
   const conflict = editing && manual !== null && manual.updatedAt !== base && manual.updatedBy !== null && manual.updatedBy.uid !== ws.user.uid
 
+  const admin = ws.model.isAdmin(ws.user.uid)
+  const locked = manual?.locked === true
+  // 잠긴 매뉴얼은 운영진만 고친다
+  const canEdit = !locked || admin
+
   const start = (text: string) => {
+    if (!canEdit) return
     setDraft(text)
     setBase(manual?.updatedAt)
     setEditing(true)
@@ -42,8 +48,21 @@ export function ManualView() {
   return (
     <div className="thin-scroll h-full overflow-y-auto">
       <div className="max-w-[46rem] px-6 pb-24 pt-6 md:px-12">
-        <ViewHeader title="스터디 매뉴얼" desc="스터디 규칙과 진행 방법을 한 곳에 둬요. 누구나 고칠 수 있어요.">
-          {!editing && manual?.body.trim() && (
+        <ViewHeader
+          title="스터디 매뉴얼"
+          desc={locked ? '스터디 규칙과 진행 방법이에요. 운영진이 잠가 둬서 운영진만 고칠 수 있어요.' : '스터디 규칙과 진행 방법을 한 곳에 둬요. 누구나 고칠 수 있어요.'}
+        >
+          {admin && !editing && (
+            <Button variant="ghost" onClick={() => void ws.run(() => ws.store.setManualLock(ws.user, !locked), locked ? '잠금을 풀었어요' : '잠갔어요')}>
+              {locked ? <LockOpen /> : <Lock />} {locked ? '잠금 풀기' : '잠그기'}
+            </Button>
+          )}
+          {!admin && locked && (
+            <span className="flex items-center gap-1 text-[13px] text-ink-3">
+              <Lock className="size-3.5" strokeWidth={1.75} aria-hidden /> 잠김
+            </span>
+          )}
+          {!editing && canEdit && manual?.body.trim() && (
             <Button variant="outline" onClick={() => start(manual.body)}>
               <Pencil /> 고치기
             </Button>
@@ -110,7 +129,7 @@ export function ManualView() {
           ) : (
             <div className="rounded-lg border border-dashed border-line-strong px-4 py-6 text-sm text-ink-2">
               <p>아직 매뉴얼이 없어요.</p>
-              <div className="mt-3 flex gap-2">
+              <div className={canEdit ? 'mt-3 flex gap-2' : 'hidden'}>
                 <Button size="sm" onClick={() => start(MANUAL_TEMPLATE)}>
                   목차로 시작하기
                 </Button>
