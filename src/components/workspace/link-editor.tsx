@@ -142,7 +142,7 @@ export function LinkEditor({
         className={
           compact
             ? 'min-h-32'
-            : 'min-h-[50vh] border-transparent bg-transparent px-0 text-[15.5px] leading-[1.75] shadow-none focus-visible:border-transparent focus-visible:ring-0 md:text-[15.5px]'
+            : 'note-editor min-h-[50vh] border-transparent bg-transparent px-0 leading-[1.75] shadow-none focus-visible:border-transparent focus-visible:ring-0'
         }
       />
       {open && options.length > 0 && (
@@ -150,7 +150,7 @@ export function LinkEditor({
           role="listbox"
           aria-label="링크할 노트"
           style={{ top: pos.top + 28, left: Math.min(pos.left, Math.max(0, pos.width - 288)) }}
-          className="absolute z-20 w-72 overflow-hidden rounded-lg border border-line bg-raised p-1 shadow-[0_12px_32px_rgb(40_30_20/0.16)]">
+          className="absolute z-20 w-72 overflow-hidden rounded-lg border border-line bg-raised p-1 shadow-[0_12px_32px_rgb(var(--shadow)/0.16)]">
           {options.map((o, i) => (
             <li key={o.title + o.isNew} role="option" aria-selected={i === current}>
               <button

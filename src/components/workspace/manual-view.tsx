@@ -47,7 +47,7 @@ export function ManualView() {
 
   return (
     <div className="thin-scroll h-full overflow-y-auto">
-      <div className="max-w-[46rem] px-6 pb-24 pt-6 md:px-12">
+      <div className="reading px-6 pb-24 pt-6 md:px-12">
         <ViewHeader
           title="스터디 매뉴얼"
           desc={locked ? '스터디 규칙과 진행 방법이에요. 운영진이 잠가 둬서 운영진만 고칠 수 있어요.' : '스터디 규칙과 진행 방법을 한 곳에 둬요. 누구나 고칠 수 있어요.'}
@@ -87,7 +87,7 @@ export function ManualView() {
           {editing ? (
             <>
               {conflict && manual && (
-                <div role="alert" className="mb-3 rounded-lg border border-[#e2c48a] bg-[#fbf3e2] p-3 text-sm leading-relaxed text-ink">
+                <div role="alert" className="mb-3 rounded-lg border border-warn-line bg-warn p-3 text-sm leading-relaxed text-ink">
                   <p className="font-semibold">그 사이 {manual.updatedBy?.name}님이 매뉴얼을 고쳤어요.</p>
                   <p className="mt-0.5 text-ink-2">저장하면 내 글로 덮어써요. 덮어써도 상대 글은 고친 기록에 남아요.</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">

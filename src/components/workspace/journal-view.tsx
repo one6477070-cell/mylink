@@ -62,7 +62,7 @@ function JournalBody({ date, uid }: { date: string; uid: string }) {
 
   return (
     <article className="thin-scroll h-full overflow-y-auto">
-      <div className="max-w-[46rem] px-6 pb-24 pt-6 md:px-12">
+      <div className="reading px-6 pb-24 pt-6 md:px-12">
         <div className="flex items-center gap-1 text-[13px] text-ink-3">
           <span className="mr-1">훈련 일지</span>
           <Button size="icon" variant="ghost" className="size-7" aria-label="전날" onClick={() => ws.open({ kind: 'journal', date: addDays(date, -1), uid })}>

@@ -1,3 +1,4 @@
+import type { Settings } from '../settings'
 import type { EventInput, FeedbackInput, MapData, Person, PostInput, Relation, ReplyTarget, Revision, RevisionTarget, TrashItem } from '../types'
 
 export type Unsubscribe = () => void
@@ -45,6 +46,13 @@ export interface MapStore {
    * since를 주면 훈련 일지와 피드백은 그 날짜부터만 받는다 (쌓일수록 느려지지 않게). null이면 전부
    */
   watchMap(cb: (data: MapData) => void, onError: (error: unknown) => void, opts?: { since?: string | null }): Unsubscribe
+
+  /**
+   * 내 화면 설정 (테마, 글자 크기, 고정 노트, 단축키 등). 계정마다 따로, 본인만 읽고 쓴다.
+   * 아직 저장한 적이 없으면 null을 준다
+   */
+  watchSettings(user: Person, cb: (s: Settings | null) => void): Unsubscribe
+  saveSettings(user: Person, s: Settings): Promise<void>
 
   /** 스터디에서 쓸 내 이름 바꾸기 (처음엔 구글 이름) */
   renameMe(user: Person, name: string): Promise<void>

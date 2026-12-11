@@ -14,7 +14,7 @@ function GateFrame({ title, children }: { title: string; children: ReactNode }) 
     <main className="min-h-dvh bg-app">
       <div className="max-w-[28rem] px-6 pt-[18vh] lg:pl-[7vw]">
         <Link href="/" className="flex items-center gap-2 text-sm font-semibold text-ink-2 hover:text-ink">
-          <span className="flex size-7 items-center justify-center rounded-md bg-accent text-white">
+          <span className="flex size-7 items-center justify-center rounded-md bg-accent text-on-accent">
             <Waypoints className="size-4" strokeWidth={1.75} aria-hidden />
           </span>
           연결 지도

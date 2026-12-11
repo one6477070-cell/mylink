@@ -1,11 +1,14 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import type { GraphFilters } from './context'
+import type { FontSize } from '@/lib/settings'
+import type { GraphFilters, TabInput } from './context'
 
 /**
- * 보는 사람마다 다른 화면 설정: 이 브라우저에만 기억한다 (저장소에는 넣지 않는다).
- * 사이드바 열림과 너비, 그래프 표시, 로컬 그래프 깊이
+ * 기기마다 다른 화면 상태: 이 브라우저에만 기억한다.
+ * 사이드바 열림과 너비, 그래프 표시, 로컬 그래프 깊이, 열어 둔 탭(다시 열면 그대로),
+ * '이 기기에서만' 다르게 쓰는 글자 크기.
+ * 테마·글자 크기·고정 노트·단축키처럼 사람을 따라가는 설정은 계정에 저장한다 (lib/settings.ts)
  */
 export type Prefs = {
   leftOpen: boolean
@@ -15,6 +18,11 @@ export type Prefs = {
   localDepth: 1 | 2
   localOpen: boolean
   filters: GraphFilters
+  /** 열어 둔 탭과 보고 있던 탭 (그래프 탭은 늘 맨 앞이라 넣지 않는다) */
+  tabs: TabInput[]
+  activeTab: number
+  /** 이 기기에서만 다른 글자 크기. null이면 계정 설정을 따른다 */
+  deviceFontSize: FontSize | null
 }
 
 const KEY = 'yeongyeol-jido:ui:v1'
@@ -30,6 +38,9 @@ const DEFAULTS: Prefs = {
   localDepth: 1,
   localOpen: true,
   filters: { memos: true, journals: false, isolated: true, personColors: false, relationLabels: true },
+  tabs: [],
+  activeTab: -1,
+  deviceFontSize: null,
 }
 
 function load(): Prefs {
@@ -46,6 +57,9 @@ function load(): Prefs {
       leftOpen: narrow ? false : (v.leftOpen ?? base.leftOpen),
       rightOpen: narrow ? false : (v.rightOpen ?? base.rightOpen),
       filters: { ...base.filters, ...v.filters },
+      tabs: Array.isArray(v.tabs) ? v.tabs.filter((t) => t && typeof t === 'object' && typeof t.kind === 'string').slice(0, 20) : [],
+      activeTab: typeof v.activeTab === 'number' ? v.activeTab : -1,
+      deviceFontSize: v.deviceFontSize === 'small' || v.deviceFontSize === 'normal' || v.deviceFontSize === 'large' ? v.deviceFontSize : null,
     }
   } catch {
     return base

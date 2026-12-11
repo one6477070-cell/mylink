@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, ChevronRight, FileText, Hash, Search, StickyNote, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, FileText, Hash, PinOff, Search, StickyNote, X } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { fragmentLabel } from '@/lib/graph'
 import { buildGraph, neighborhood } from '@/lib/graph-data'
@@ -87,8 +87,17 @@ function NoteTree({ currentId }: { currentId: string | null }) {
   const memos = ws.model.fragments.filter((f) => f.kind === 'thought').sort((a, b) => b.createdAt - a.createdAt)
   const tags = [...ws.model.tags.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'ko'))
 
+  const pinned = ws.settings.pinned.filter((id) => ws.model.byId.has(id))
+
   return (
     <>
+      {pinned.length > 0 && (
+        <Group title="고정">
+          {pinned.map((id) => (
+            <NoteRow key={id} id={id} depth={0} active={id === currentId} pinned />
+          ))}
+        </Group>
+      )}
       {structure.trees.length > 0 && (
         <Group title="개념 위계">
           {structure.trees.map((n) => (
@@ -175,11 +184,14 @@ function NoteRow({
   depth,
   active,
   toggle,
+  pinned = false,
 }: {
   id: string
   depth: number
   active: boolean
   toggle?: { open: boolean; onToggle: () => void }
+  /** '고정' 묶음 안: 풀기 버튼을 보인다 */
+  pinned?: boolean
 }) {
   const ws = useWs()
   const f = ws.model.byId.get(id)
@@ -206,11 +218,23 @@ function NoteRow({
       <button
         type="button"
         onClick={(e) => ws.open({ kind: 'note', id }, { newTab: e.metaKey || e.ctrlKey })}
+        data-preview={id}
         className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
       >
         <Icon className={cn('size-3.5 shrink-0', active ? 'text-accent' : 'text-ink-3')} strokeWidth={1.75} aria-hidden />
         <span className="truncate">{fragmentLabel(f, 48)}</span>
       </button>
+      {pinned && (
+        <button
+          type="button"
+          onClick={() => ws.togglePin(id)}
+          aria-label={`${fragmentLabel(f, 48)} 고정 풀기`}
+          title="고정 풀기"
+          className="flex size-5 shrink-0 items-center justify-center rounded text-ink-2 opacity-0 hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover:opacity-100"
+        >
+          <PinOff className="size-3.5" strokeWidth={1.75} />
+        </button>
+      )}
     </div>
   )
 }

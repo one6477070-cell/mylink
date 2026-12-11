@@ -44,7 +44,7 @@ export function BoardView() {
         </ViewHeader>
 
         {composing && (
-          <div className="max-w-[46rem]">
+          <div className="reading">
             <PostForm post={null} onDone={() => setComposing(false)} />
           </div>
         )}
@@ -61,13 +61,13 @@ export function BoardView() {
         </div>
 
         {cards.length === 0 && (
-          <p className="mt-6 max-w-[46rem] rounded-lg border border-dashed border-line-strong px-4 py-6 text-sm text-ink-2">
+          <p className="mt-6 reading rounded-lg border border-dashed border-line-strong px-4 py-6 text-sm text-ink-2">
             {ws.model.posts.length === 0 ? '아직 올라온 이야기거리가 없어요. 훈련하다 걸린 것을 키워드 하나로 올려 보세요.' : '이 조건에 맞는 카드가 없어요.'}
           </p>
         )}
 
         {open && (
-          <div className="mt-5 max-w-[46rem]">
+          <div className="mt-5 reading">
             {editing === open.id ? (
               <PostForm post={open} onDone={() => setEditing(null)} />
             ) : (

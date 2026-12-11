@@ -4,7 +4,34 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { buildModel } from '@/lib/graph'
 import { cleanKeyword, keywordId, keywordKey } from '@/lib/keyword'
 import { describeError } from '@/lib/misc'
-import { journalId } from '@/lib/dates'
+import { journalId, todayKey } from '@/lib/dates'
+import { comboFromEvent } from '@/lib/hotkeys'
+import { withRecent } from '@/lib/settings'
+import {
+  Bell,
+  BookOpenText,
+  CalendarDays,
+  Command as CommandIcon,
+  FilePlus2,
+  Keyboard,
+  LayoutDashboard,
+  MessageSquareText,
+  Moon,
+  MoveHorizontal,
+  Network,
+  NotebookPen,
+  PanelLeft,
+  PanelRight,
+  Pin,
+  Search,
+  Settings2,
+  SquareUserRound,
+  Sun,
+  Undo2,
+  Redo2,
+  Waypoints,
+  X,
+} from 'lucide-react'
 import type { MapStore } from '@/lib/store/types'
 import type { MapData, Person } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -34,6 +61,12 @@ import { MembersDialog } from './members-dialog'
 import { MobileBar } from './mobile-bar'
 import { OfflineNotice } from './offline'
 import { SECTIONS, newsSince, useSeen, type Section } from './seen'
+import { useAccountSettings, useApplySettings } from './settings-hook'
+import { SettingsDialog } from './settings-dialog'
+import { CommandPalette } from './command-palette'
+import { hotkeyMap, hotkeyOf, type Command } from './commands'
+import { LinkPreview } from './link-preview'
+import type { SettingsTab } from './context'
 
 type Toast = { id: number; text: string; tone: 'info' | 'error'; action?: { label: string; run: () => void } }
 
@@ -102,8 +135,31 @@ export function Workspace({
   const model = useMemo(() => buildModel(data), [data])
   const [prefs, setPrefs] = usePrefs()
   const narrow = useNarrow()
-  const [tabs, setTabs] = useState<Tab[]>([GRAPH_TAB])
-  const [activeKey, setActiveKey] = useState('graph')
+  const { settings, update: updateSettings } = useAccountSettings(store, user)
+  const dark = useApplySettings(settings, prefs.deviceFontSize)
+  // 처음 열 화면: 지난번 그대로(이 기기에 기억한 탭) / 그래프 / 오늘 내 일지
+  const [start] = useState(() => {
+    if (settings.home === 'journal') {
+      const t = toTab({ kind: 'journal', date: todayKey(), uid: user.uid })
+      return { tabs: [GRAPH_TAB, t], active: t.key }
+    }
+    if (settings.home === 'graph') return { tabs: [GRAPH_TAB], active: 'graph' }
+    const restored = prefs.tabs
+      .filter((t) => t.kind !== 'graph' && (t.kind !== 'note' || model.byId.has(t.id)))
+      .map(toTab)
+    const list = [GRAPH_TAB, ...restored.filter((t, i) => restored.findIndex((x) => x.key === t.key) === i)]
+    const active = list[prefs.activeTab + 1]?.key ?? 'graph'
+    return { tabs: list, active }
+  })
+  const [tabs, setTabs] = useState<Tab[]>(start.tabs)
+  const [activeKey, setActiveKey] = useState(start.active)
+  // 열어 둔 탭을 이 기기에 기억한다 (다음에 '지난번 그대로' 열려고)
+  useEffect(() => {
+    const rest = tabs.filter((t) => t.kind !== 'graph')
+    setPrefs({ tabs: rest.map(toInput), activeTab: rest.findIndex((t) => t.key === activeKey) })
+  }, [tabs, activeKey, setPrefs])
+  const [palette, setPalette] = useState(false)
+  const [settingsTab, setSettingsTab] = useState<SettingsTab | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [highlight, setHighlightState] = useState<{ ids: Set<string>; label: string } | null>(null)
   const [quick, setQuick] = useState(false)
@@ -166,7 +222,11 @@ export function Workspace({
   const [trashOpen, setTrashOpen] = useState(false)
 
   // 뒤로·앞으로: 이 화면 안에서 지나온 탭과 노트 (브라우저 주소는 바꾸지 않는다)
-  const history = useRef<{ list: TabInput[]; at: number }>({ list: [{ kind: 'graph' }], at: 0 })
+  const history = useRef<{ list: TabInput[]; at: number }>(
+    start.active === 'graph'
+      ? { list: [{ kind: 'graph' }], at: 0 }
+      : { list: [{ kind: 'graph' }, toInput(start.tabs.find((t) => t.key === start.active) ?? GRAPH_TAB)], at: 1 },
+  )
   const [nav, setNav] = useState({ back: false, forward: false })
   const syncNav = () => setNav({ back: history.current.at > 0, forward: history.current.at < history.current.list.length - 1 })
   const record = (input: TabInput) => {
@@ -257,21 +317,92 @@ export function Workspace({
     stepRef.current = step
   })
 
-  // ⌘O·⌘K 노트 찾기, ⌘W 탭 닫기는 브라우저와 겹치므로 쓰지 않는다
+  const togglePin = useCallback(
+    (id: string) => {
+      const pinned = settings.pinned.includes(id)
+      updateSettings((old) => ({ ...old, pinned: pinned ? old.pinned.filter((x) => x !== id) : [...old.pinned, id] }))
+      say(pinned ? '고정을 풀었어요' : '왼쪽 위에 고정했어요')
+    },
+    [settings.pinned, updateSettings, say],
+  )
+
+  // 명령: 명령 찾기(⌘P)와 단축키가 같은 목록을 쓴다
+  const currentNoteId = active.kind === 'note' ? active.id : null
+  const commands: Command[] = [
+    { id: 'find', group: '찾기', label: '모든 칸에서 찾기', icon: Search, run: () => setQuick(true) },
+    { id: 'palette', group: '찾기', label: '명령 찾기', icon: CommandIcon, run: () => setPalette(true), hidden: true },
+    { id: 'new-note', group: '노트', label: '새 노트', icon: FilePlus2, run: () => setNewNote(true) },
+    {
+      id: 'pin',
+      group: '노트',
+      label: currentNoteId && settings.pinned.includes(currentNoteId) ? '지금 노트 고정 풀기' : '지금 노트 왼쪽 위에 고정',
+      icon: Pin,
+      enabled: currentNoteId !== null,
+      run: () => currentNoteId && togglePin(currentNoteId),
+    },
+    { id: 'graph', group: '열기', label: '그래프 뷰', icon: Waypoints, run: () => open({ kind: 'graph' }) },
+    { id: 'structure', group: '열기', label: '구조 보기', icon: Network, run: () => open({ kind: 'structure' }) },
+    { id: 'today', group: '열기', label: '오늘 내 훈련 일지', icon: NotebookPen, run: () => open({ kind: 'journal', date: todayKey(), uid: user.uid }) },
+    { id: 'feedback', group: '열기', label: '피드백 보관함', icon: MessageSquareText, run: () => open({ kind: 'feedback' }) },
+    { id: 'board', group: '열기', label: '이야기거리 판', icon: LayoutDashboard, run: () => open({ kind: 'board' }) },
+    { id: 'calendar', group: '열기', label: '공유 캘린더', icon: CalendarDays, run: () => open({ kind: 'calendar' }) },
+    { id: 'manual', group: '열기', label: '스터디 매뉴얼', icon: BookOpenText, run: () => open({ kind: 'manual' }) },
+    { id: 'activity', group: '열기', label: '새 소식', icon: Bell, run: () => open({ kind: 'activity' }) },
+    { id: 'actor', group: '열기', label: '내 배우 페이지', icon: SquareUserRound, run: () => open({ kind: 'actor', uid: user.uid }) },
+    { id: 'back', group: '이동', label: '뒤로', icon: Undo2, run: () => stepRef.current(-1) },
+    { id: 'forward', group: '이동', label: '앞으로', icon: Redo2, run: () => stepRef.current(1) },
+    { id: 'close-tab', group: '이동', label: '지금 탭 닫기', icon: X, enabled: active.kind !== 'graph', run: () => closeTab(active.key) },
+    { id: 'toggle-left', group: '화면', label: '왼쪽 사이드바 여닫기', icon: PanelLeft, run: () => setPrefs({ leftOpen: !prefs.leftOpen, ...(narrow ? { rightOpen: false } : {}) }) },
+    { id: 'toggle-right', group: '화면', label: '오른쪽 사이드바 여닫기', icon: PanelRight, run: () => setPrefs({ rightOpen: !prefs.rightOpen, ...(narrow ? { leftOpen: false } : {}) }) },
+    { id: 'theme', group: '화면', label: dark ? '밝게 보기' : '어둡게 보기', icon: dark ? Sun : Moon, run: () => updateSettings({ theme: dark ? 'light' : 'dark' }) },
+    { id: 'wide', group: '화면', label: settings.wide ? '본문을 읽기 좋은 폭으로' : '본문을 넓게', icon: MoveHorizontal, run: () => updateSettings({ wide: !settings.wide }) },
+    { id: 'settings', group: '화면', label: '화면 설정 열기', icon: Settings2, run: () => setSettingsTab('view') },
+    { id: 'shortcuts', group: '화면', label: '단축키 보기·바꾸기', icon: Keyboard, run: () => setSettingsTab('hotkeys') },
+  ]
+  const commandsRef = useRef(commands)
+  const settingsRef = useRef(settings)
+  useEffect(() => {
+    commandsRef.current = commands
+    settingsRef.current = settings
+  })
+  const runCommand = useCallback(
+    (id: string, fromPalette = false) => {
+      const c = commandsRef.current.find((x) => x.id === id)
+      if (!c || c.enabled === false) return
+      c.run()
+      if (fromPalette) updateSettings((old) => withRecent(old, id))
+    },
+    [updateSettings],
+  )
+
+  // 단축키. ⌘K는 ⌘O와 같은 찾기로 늘 둔다. ⌘W·⌘T처럼 브라우저가 쓰는 키는 쓰지 않는다
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && (e.key === 'o' || e.key === 'k')) {
+      if (e.defaultPrevented || e.isComposing) return
+      const combo = comboFromEvent(e)
+      if (!combo) return
+      if (combo === 'Mod+K') {
         e.preventDefault()
         setQuick(true)
         return
       }
       const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, [contenteditable]')
+      // 창이 떠 있으면(찾기·설정 등) 단축키를 받지 않는다
+      if (document.querySelector('[role="dialog"]')) return
+      const id = hotkeyMap(commandsRef.current, settingsRef.current).get(combo)
+      if (id) {
+        // 글을 쓰는 중에는 ⌘[ ⌘] 같은 키가 들여쓰기와 겹칠 수 있어 뒤로·앞으로는 받지 않는다
+        if (typing && (id === 'back' || id === 'forward')) return
+        e.preventDefault()
+        runCommand(id)
+        return
+      }
       if (typing) return
-      // Alt+←/→ 또는 ⌘[ ⌘] : 뒤로·앞으로
-      if ((e.altKey && e.key === 'ArrowLeft') || ((e.metaKey || e.ctrlKey) && e.key === '[')) {
+      // Alt+←/→ : 뒤로·앞으로 (늘 같은 키)
+      if (e.altKey && e.key === 'ArrowLeft') {
         e.preventDefault()
         stepRef.current(-1)
-      } else if ((e.altKey && e.key === 'ArrowRight') || ((e.metaKey || e.ctrlKey) && e.key === ']')) {
+      } else if (e.altKey && e.key === 'ArrowRight') {
         e.preventDefault()
         stepRef.current(1)
       }
@@ -289,7 +420,7 @@ export function Workspace({
       window.removeEventListener('keydown', onKey)
       window.removeEventListener('mouseup', onMouse)
     }
-  }, [])
+  }, [runCommand])
 
   const ws: WorkspaceValue = {
     store,
@@ -318,6 +449,12 @@ export function Workspace({
     since,
     openName: () => setNameOpen(true),
     openMembers: () => setMembersOpen(true),
+    settings,
+    updateSettings,
+    openSettings: (tab) => setSettingsTab(tab ?? 'view'),
+    openPalette: () => setPalette(true),
+    hotkey: (id) => hotkeyOf(id, settings),
+    togglePin,
   }
 
   // 사이드바가 따라가는 노트: 열린 노트 탭, 그래프에서는 고른 노트
@@ -415,13 +552,24 @@ export function Workspace({
         {welcome && <WelcomeDialog onClose={() => setWelcome(false)} />}
         {nameOpen && <NameDialog onClose={() => setNameOpen(false)} />}
         {membersOpen && <MembersDialog onClose={() => setMembersOpen(false)} />}
+        {palette && <CommandPalette commands={commands} settings={settings} onRun={(id) => runCommand(id, true)} onClose={() => setPalette(false)} />}
+        {settingsTab && (
+          <SettingsDialog
+            tab={settingsTab}
+            commands={commands}
+            deviceFontSize={prefs.deviceFontSize}
+            onDeviceFontSize={(deviceFontSize) => setPrefs({ deviceFontSize })}
+            onClose={() => setSettingsTab(null)}
+          />
+        )}
+        <LinkPreview />
 
         {toast && (
           <div
             key={toast.id}
             role={toast.tone === 'error' ? 'alert' : 'status'}
             className={cn(
-              'fixed bottom-16 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border bg-raised px-4 py-2 text-sm shadow-[0_8px_24px_rgb(40_30_20/0.14)]',
+              'fixed bottom-16 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border bg-raised px-4 py-2 text-sm shadow-[0_8px_24px_rgb(var(--shadow)/0.14)]',
               toast.tone === 'error' ? 'border-danger/50 text-danger' : 'border-line text-ink',
             )}
           >

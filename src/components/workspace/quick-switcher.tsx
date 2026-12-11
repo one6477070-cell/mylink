@@ -154,7 +154,7 @@ export function QuickSwitcher({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[60] flex items-start bg-black/10 px-4 pt-[12vh]" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-label="찾기" className="w-full max-w-xl overflow-hidden rounded-xl border border-line bg-raised shadow-[0_24px_64px_rgb(40_30_20/0.2)] md:ml-[18vw]">
+      <div role="dialog" aria-label="찾기" className="w-full max-w-xl overflow-hidden rounded-xl border border-line bg-raised shadow-[0_24px_64px_rgb(var(--shadow)/0.2)] md:ml-[18vw]">
         <input
           autoFocus
           value={q}

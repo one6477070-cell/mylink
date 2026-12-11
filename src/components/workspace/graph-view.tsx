@@ -79,7 +79,7 @@ export function GraphView({ highlightLabel }: { highlightLabel: string | null })
 
       {/* 왼쪽 아래: 고른 노트 미리보기 */}
       {selected && (
-        <div className="absolute bottom-3 left-3 w-[min(22rem,calc(100%-1.5rem))] rounded-lg border border-line bg-raised p-3.5 shadow-[0_8px_24px_rgb(40_30_20/0.1)]">
+        <div className="absolute bottom-3 left-3 w-[min(22rem,calc(100%-1.5rem))] rounded-lg border border-line bg-raised p-3.5 shadow-[0_8px_24px_rgb(var(--shadow)/0.1)]">
           <p className="text-xs text-ink-3">{selected.kind === 'keyword' ? '개념 노트' : '메모'}</p>
           <p className="mt-0.5 font-semibold text-ink">{fragmentLabel(selected, 40)}</p>
           <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-ink-2">
@@ -135,7 +135,7 @@ function FilterPanel() {
     </label>
   )
   return (
-    <div className="w-60 rounded-lg border border-line bg-raised p-1.5 text-sm shadow-[0_12px_32px_rgb(40_30_20/0.12)]">
+    <div className="w-60 rounded-lg border border-line bg-raised p-1.5 text-sm shadow-[0_12px_32px_rgb(var(--shadow)/0.12)]">
       <p className="px-2 pb-1 pt-1 text-xs font-semibold text-ink-3">보이기</p>
       {row('memos', '메모')}
       {row('journals', '훈련 일지', '일지가 [[링크]]한 개념과 이어져요')}

@@ -52,7 +52,7 @@
 10. 스터디원에게는 배포 주소와 초대 코드만 보내면 돼요. 각자 구글 계정으로 로그인하고 코드를 한 번 적어요.
 11. 운영진 정하기 (선택): Firestore → 데이터 → `spaces/main` 문서에 필드 `admins`(배열)를 더하고, 운영진의 uid(문자열)를 넣어요. uid는 `spaces/main/members` 안 문서 ID예요. 운영진은 멤버를 빼고 매뉴얼을 잠글 수 있어요. 뺀 사람이 다시 못 들어오게 하려면 초대 코드도 바꿔요.
 
-`firestore.rules`가 바뀌었으면(캘린더 `events`, 훈련 일지 `journals`에 이어 피드백 `feedback`, 이야기거리 `posts`, 배우 페이지 `profiles`, 매뉴얼 `pages`, 수정 이력 `revisions`, 휴지통 `trash`, 한 줄 답글 `replies`, 운영진 `admins`·매뉴얼 잠금, 이름 바꾸기가 들어가면서 또 바뀌었어요) 6번처럼 다시 붙여 넣고 게시해야 해요.
+`firestore.rules`가 바뀌었으면(캘린더 `events`, 훈련 일지 `journals`에 이어 피드백 `feedback`, 이야기거리 `posts`, 배우 페이지 `profiles`, 매뉴얼 `pages`, 수정 이력 `revisions`, 휴지통 `trash`, 한 줄 답글 `replies`, 운영진 `admins`·매뉴얼 잠금, 이름 바꾸기, 계정별 화면 설정 `settings`가 들어가면서 또 바뀌었어요) 6번처럼 다시 붙여 넣고 게시해야 해요.
 
 초대 코드를 바꾸면 그 뒤로 들어오는 사람만 새 코드를 써요. 이미 들어온 멤버는 그대로예요.
 

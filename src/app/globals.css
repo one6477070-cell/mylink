@@ -14,17 +14,54 @@
   --line-strong: #c8bdb6;
   --text: #2a2522;
   --text-2: #6e655f;
-  --text-3: #9b918a;
-  --accent: #5b5fc7;
-  --accent-soft: rgb(91 95 199 / 0.12);
+  /* 흐린 글씨도 칸·카드 바탕에서 4.5:1 이상 (WCAG 1.4.3). 더 어두운 --app 바탕 위 글씨는 --text-2를 쓴다 */
+  --text-3: #766c66;
+  --accent: #4f53b8;
+  --accent-soft: rgb(79 83 184 / 0.12);
+  /* 강조색 위에 얹는 글씨 */
+  --on-accent: #ffffff;
   --hover: rgb(60 40 30 / 0.06);
   --danger: #c4473d;
+  /* 알림 띠 (오프라인, 그사이 고쳤어요) */
+  --warn-bg: #fbf3e2;
+  --warn-line: #e2c48a;
+  --mark: #f3e3a6;
+  --shadow: 40 30 20;
+
+  /* 내 화면 설정 (계정별, workspace/settings-hook.ts가 바꾼다) */
+  --note-size: 15.5px;
+  --note-font: var(--font-sans);
+  --reading-width: 46rem;
 
   --background: var(--surface);
   --foreground: var(--text);
   --border: var(--line);
   --ring: var(--accent);
   --radius: 0.5rem;
+}
+
+/* 어둡게: 밝은 판과 같은 뜻의 색을 어두운 바탕에 맞춰 다시 잰 것. 대비는 모두 4.5:1 이상 */
+html[data-theme='dark'] {
+  --app: #1b1a19;
+  --surface: #222120;
+  --raised: #2a2827;
+  --line: #3a3735;
+  --line-strong: #4d4845;
+  --text: #ece7e3;
+  --text-2: #b3aba5;
+  --text-3: #9a928c;
+  --accent: #8f93ec;
+  --accent-soft: rgb(143 147 236 / 0.16);
+  --on-accent: #16161f;
+  --hover: rgb(255 255 255 / 0.06);
+  --danger: #e7766c;
+  --warn-bg: #3a3122;
+  --warn-line: #7a6534;
+  --mark: #5c4c1c;
+  --shadow: 0 0 0;
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 @theme inline {
@@ -38,6 +75,9 @@
   --color-ink-3: var(--text-3);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn-bg);
+  --color-warn-line: var(--warn-line);
   --color-hover: var(--hover);
   --color-danger: var(--danger);
   --color-background: var(--background);
@@ -83,7 +123,8 @@
 
 /* 노트 본문 (읽기 모드) */
 .prose-note {
-  font-size: 15.5px;
+  font-size: var(--note-size);
+  font-family: var(--note-font);
   line-height: 1.75;
   color: var(--text);
 }
@@ -101,7 +142,17 @@
 .prose-note hr { margin: 1.2em 0; border: 0; border-top: 1px solid var(--line); }
 .prose-note code { font-size: 0.9em; padding: 0.1em 0.35em; border-radius: 4px; background: var(--hover); }
 .prose-note strong { font-weight: 650; }
-.prose-note mark { background: #f3e3a6; color: inherit; padding: 0 0.15em; border-radius: 3px; }
+.prose-note mark { background: var(--mark); color: inherit; padding: 0 0.15em; border-radius: 3px; }
+
+/* 본문 폭: 읽기 좋은 폭(한 줄 약 40자) 또는 넓게. 내 화면 설정 */
+.reading {
+  max-width: var(--reading-width);
+}
+/* 편집 상자도 읽기와 같은 글자 */
+.note-editor {
+  font-size: var(--note-size) !important;
+  font-family: var(--note-font);
+}
 
 /* 그래프 위 툴팁 (force-graph) */
 .float-tooltip-kap {
@@ -113,7 +164,7 @@
   font: 500 12.5px/1.45 var(--font-sans) !important;
   max-width: 260px;
   white-space: normal;
-  box-shadow: 0 4px 16px rgb(40 30 20 / 0.08);
+  box-shadow: 0 4px 16px rgb(var(--shadow) / 0.08);
 }
 
 @media (prefers-reduced-motion: reduce) {

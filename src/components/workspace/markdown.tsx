@@ -1,7 +1,7 @@
 'use client'
 
 import { Fragment as F, type ReactNode } from 'react'
-import { keywordId, keywordKey } from '@/lib/keyword'
+import { displayThought, keywordId, keywordKey } from '@/lib/keyword'
 import { cn } from '@/lib/utils'
 
 /*
@@ -99,7 +99,8 @@ function Inline({ text, exists, onLink, onTag }: Props): ReactNode {
             key={k++}
             type="button"
             onClick={() => onLink(target, id)}
-            title={ok ? `${target} 열기` : `${target}: 아직 없는 노트예요. 누르면 만들어요`}
+            data-preview={ok ? id : undefined}
+            title={ok ? undefined : `${target}: 아직 없는 노트예요. 누르면 만들어요`}
             className={cn(
               'rounded-sm font-medium text-accent decoration-accent/40 underline-offset-[3px] hover:underline',
               !ok && 'text-accent/60 underline decoration-dashed',
@@ -138,15 +139,31 @@ function Inline({ text, exists, onLink, onTag }: Props): ReactNode {
   return out
 }
 
+/** 목차: 본문의 제목(#)들. n은 Markdown이 그린 제목의 data-h와 같다 */
+export function outlineOf(text: string): { n: number; level: number; text: string }[] {
+  return parseBlocks(text)
+    .filter((b): b is Extract<Block, { type: 'h' }> => b.type === 'h')
+    .map((b, n) => ({
+      n,
+      level: b.level,
+      text: displayThought(b.text).replace(/\*\*|==|`/g, '').replace(/(^|\s)#(?=\S)/g, '$1').trim(),
+    }))
+}
+
 export function Markdown(props: Props) {
   const blocks = parseBlocks(props.text)
   const inline = (t: string) => <Inline {...props} text={t} />
+  let heading = 0
   return (
     <div className="prose-note">
       {blocks.map((b, i) => {
         if (b.type === 'h') {
           const Tag = (`h${Math.min(b.level, 3)}` as 'h1' | 'h2' | 'h3')
-          return <Tag key={i}>{inline(b.text)}</Tag>
+          return (
+            <Tag key={i} data-h={heading++} className="scroll-mt-4">
+              {inline(b.text)}
+            </Tag>
+          )
         }
         if (b.type === 'hr') return <hr key={i} />
         if (b.type === 'quote') {

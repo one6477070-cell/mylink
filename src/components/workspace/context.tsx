@@ -3,6 +3,7 @@
 import { createContext, useContext } from 'react'
 import type { MapModel } from '@/lib/graph'
 import type { MapStore } from '@/lib/store/types'
+import type { Settings } from '@/lib/settings'
 import type { Person } from '@/lib/types'
 import type { NewsItem, Seen } from './seen'
 
@@ -88,7 +89,20 @@ export type Workspace = {
   openName: () => void
   /** 멤버 관리 창 열기 */
   openMembers: () => void
+  /** 내 화면 설정 (계정별) */
+  settings: Settings
+  updateSettings: (patch: Partial<Settings> | ((old: Settings) => Settings)) => void
+  /** 화면 설정 창 열기. tab을 주면 그 칸으로 */
+  openSettings: (tab?: SettingsTab) => void
+  /** 명령 찾기 (⌘P) 열기 */
+  openPalette: () => void
+  /** 이 명령의 단축키 ('Mod+O' 꼴, 없으면 빈 글자) */
+  hotkey: (commandId: string) => string
+  /** 노트를 왼쪽 위 '고정'에 넣거나 뺀다 */
+  togglePin: (id: string) => void
 }
+
+export type SettingsTab = 'view' | 'ribbon' | 'hotkeys'
 
 /** 다른 사람이 쓴 것 중 칸을 열기 전에 못 본 것인지 */
 export function isNew(ws: Workspace, section: keyof Seen, by: Person, at: number): boolean {

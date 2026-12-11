@@ -32,7 +32,7 @@ export function ActivityView() {
 
   return (
     <div className="thin-scroll h-full overflow-y-auto">
-      <div className="max-w-[46rem] px-6 pb-24 pt-6 md:px-12">
+      <div className="reading px-6 pb-24 pt-6 md:px-12">
         <ViewHeader
           title="새 소식"
           desc={freshCount ? `마지막으로 본 뒤 새로 생긴 것이 ${freshCount}개 있어요. 지난 일주일 것도 함께 보여요.` : '마지막으로 본 뒤 새로 생긴 것은 없어요. 지난 일주일 것을 보여요.'}

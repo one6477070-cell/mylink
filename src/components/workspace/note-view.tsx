@@ -1,6 +1,6 @@
 'use client'
 
-import { BookOpen, CalendarClock, ChevronRight, Hash, Layers, Pencil, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { BookOpen, CalendarClock, ChevronRight, Hash, Layers, Pencil, Pin, PinOff, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { canRemove, otherEnd } from '@/lib/graph'
@@ -37,6 +37,7 @@ function NoteBody({ f }: { f: Fragment }) {
   const [base, setBase] = useState(f.updatedAt)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const isNote = f.kind === 'keyword'
+  const pinned = ws.settings.pinned.includes(f.id)
   const tags = isNote ? findTags(f.body) : []
   const parents = (ws.model.linksOf.get(f.id) ?? []).filter((l) => l.rel === 'includes' && l.from && l.from !== f.id).map((l) => l.from!)
   const children = (ws.model.linksOf.get(f.id) ?? []).filter((l) => l.rel === 'includes' && l.from === f.id).map((l) => otherEnd(l, f.id))
@@ -64,7 +65,7 @@ function NoteBody({ f }: { f: Fragment }) {
 
   return (
     <article className="thin-scroll h-full overflow-y-auto">
-      <div className="max-w-[46rem] px-6 pb-24 pt-6 md:px-12">
+      <div className="reading px-6 pb-24 pt-6 md:px-12">
         <div className="flex items-center gap-2 text-[13px] text-ink-3">
           <span>{isNote ? '개념 노트' : '메모'}</span>
           {parents.slice(0, 1).map((p) => (
@@ -76,6 +77,16 @@ function NoteBody({ f }: { f: Fragment }) {
             </span>
           ))}
           <span className="flex-1" />
+          <Button
+            size="sm"
+            variant="ghost"
+            aria-pressed={pinned}
+            title={pinned ? '고정 풀기' : '왼쪽 위에 고정'}
+            onClick={() => ws.togglePin(f.id)}
+          >
+            {pinned ? <PinOff /> : <Pin />}
+            <span className="max-sm:sr-only">{pinned ? '고정 풀기' : '고정'}</span>
+          </Button>
           {isNote && !editing && f.updatedBy && (
             <RevisionsButton target={{ kind: 'note', id: f.id }} stamp={f.updatedAt} onRestore={(body) => ws.store.updateBody(ws.user, f.id, body)} />
           )}
@@ -140,7 +151,7 @@ function NoteBody({ f }: { f: Fragment }) {
           ) : editing ? (
             <>
               {conflict && (
-                <div role="alert" className="mb-3 rounded-lg border border-[#e2c48a] bg-[#fbf3e2] p-3 text-sm leading-relaxed text-ink">
+                <div role="alert" className="mb-3 rounded-lg border border-warn-line bg-warn p-3 text-sm leading-relaxed text-ink">
                   <p className="font-semibold">그 사이 {f.updatedBy?.name}님이 이 노트를 고쳤어요.</p>
                   <p className="mt-0.5 text-ink-2">저장하면 내 글로 덮어써요. 덮어써도 상대 글은 고친 기록에 남아요.</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -177,7 +188,7 @@ function NoteBody({ f }: { f: Fragment }) {
               </div>
             </>
           ) : f.body ? (
-            <div onDoubleClick={startEdit}>
+            <div onDoubleClick={startEdit} data-note-body>
               <Markdown text={f.body} exists={(x) => ws.model.byId.has(x)} onLink={(t) => ws.openTitle(t)} />
             </div>
           ) : (

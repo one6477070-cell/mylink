@@ -15,7 +15,7 @@ export function StatusBar({ noteId, notice }: { noteId: string | null; notice?: 
   const notes = ws.model.fragments.filter((f) => f.kind === 'keyword').length
 
   return (
-    <footer className="flex h-7 shrink-0 items-center gap-3 border-t border-line bg-app px-3 text-xs text-ink-3">
+    <footer className="flex h-7 shrink-0 items-center gap-3 border-t border-line bg-app px-3 text-xs text-ink-2">
       <span className="flex min-w-0 items-center gap-1.5" title={notice}>
         {demo ? <FlaskConical className="size-3.5 shrink-0" strokeWidth={1.75} /> : <Cloud className="size-3.5 shrink-0" strokeWidth={1.75} />}
         <span className="truncate">{demo ? (notice ? 'Firebase 연결 전 · 이 브라우저에만 저장돼요' : '체험 모드 · 이 브라우저에만 저장돼요') : `스터디 지도 · ${ws.user.name}`}</span>

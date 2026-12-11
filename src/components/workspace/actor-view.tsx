@@ -59,7 +59,7 @@ export function ActorView({ uid }: { uid: string }) {
 
   return (
     <div className="thin-scroll h-full overflow-y-auto">
-      <div className="max-w-[46rem] px-6 pb-24 pt-6 md:px-12">
+      <div className="reading px-6 pb-24 pt-6 md:px-12">
         {/* 스터디원 사이를 바로 넘어가는 이름 줄 */}
         <nav aria-label="스터디원" className="flex flex-wrap gap-1.5">
           {people.map((p) => (

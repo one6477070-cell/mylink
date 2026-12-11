@@ -42,7 +42,7 @@ export function NewNoteDialog({ onClose }: { onClose: () => void }) {
           void submit()
         }}
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
-        className="w-full max-w-lg rounded-xl border border-line bg-raised p-4 shadow-[0_24px_64px_rgb(40_30_20/0.2)] md:ml-[18vw]"
+        className="w-full max-w-lg rounded-xl border border-line bg-raised p-4 shadow-[0_24px_64px_rgb(var(--shadow)/0.2)] md:ml-[18vw]"
       >
         <div role="tablist" aria-label="노트 종류" className="flex w-fit rounded-lg border border-line p-0.5 text-sm">
           {(

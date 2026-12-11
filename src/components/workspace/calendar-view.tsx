@@ -127,7 +127,7 @@ function Month() {
                   <span
                     className={cn(
                       'flex size-6 items-center justify-center self-start rounded-full text-xs',
-                      key === today ? 'bg-accent font-semibold text-white' : inMonth ? 'text-ink' : 'text-ink-3/60',
+                      key === today ? 'bg-accent font-semibold text-on-accent' : inMonth ? 'text-ink' : 'text-ink-3/60',
                     )}
                   >
                     {Number(key.slice(8))}

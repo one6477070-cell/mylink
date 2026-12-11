@@ -1,4 +1,5 @@
 import { BODY_MAX, THOUGHT_MAX, cleanKeyword, displayThought, keywordId, keywordKey, linkId, orderPair } from '../keyword'
+import { normalizeSettings } from '../settings'
 import { RELATIONS } from '../relations'
 import { journalId } from '../dates'
 import { cleanEvent } from '../events'
@@ -11,6 +12,8 @@ import { EditConflict, keepRevision, type MapStore } from './types'
 // v3: 연기론 스터디 예시 + 노트 본문·관계 종류 + 캘린더·일지
 export const DEMO_STORAGE_KEY = 'yeongyeol-jido:demo:v3'
 const STORAGE_KEY = DEMO_STORAGE_KEY
+/** 체험 모드의 내 화면 설정 (지도와 따로 둔다: '예시 지우기'에도 남는다) */
+const SETTINGS_KEY = 'yeongyeol-jido:demo-settings:v1'
 
 /** 이 브라우저에 저장된 체험 지도 (없으면 null). 팀 지도로 옮길 때도 쓴다 */
 export function load(): DemoState | null {
@@ -43,6 +46,7 @@ export function createDemoStore(): MapStore {
   const listeners = new Set<(data: MapData) => void>()
   const me = (): Person => ({ uid: DEMO_USER.uid, name: state.myName ?? DEMO_USER.name })
   const userListeners = new Set<(user: Person) => void>()
+  const settingsListeners = new Set<() => void>()
 
   const snapshot = (): MapData => ({
     fragments: Object.values(state.fragments),
@@ -102,6 +106,32 @@ export function createDemoStore(): MapStore {
       return () => {
         userListeners.delete(cb)
       }
+    },
+
+    watchSettings(_user, cb) {
+      const read = () => {
+        try {
+          const raw = window.localStorage.getItem(SETTINGS_KEY)
+          cb(raw ? normalizeSettings(JSON.parse(raw)) : null)
+        } catch {
+          cb(null)
+        }
+      }
+      read()
+      const onStorage = (e: StorageEvent) => {
+        if (e.key === SETTINGS_KEY) read()
+      }
+      settingsListeners.add(read)
+      window.addEventListener('storage', onStorage)
+      return () => {
+        settingsListeners.delete(read)
+        window.removeEventListener('storage', onStorage)
+      }
+    },
+
+    async saveSettings(_user, s) {
+      window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(normalizeSettings(s)))
+      settingsListeners.forEach((l) => l())
     },
 
     async renameMe(_user, raw) {

@@ -107,7 +107,7 @@ export function TabBar({
                 }}
                 className="flex min-w-0 items-center gap-1.5 outline-none"
               >
-                <Icon className={cn('size-3.5 shrink-0', active ? 'text-accent' : 'text-ink-3')} strokeWidth={1.75} aria-hidden />
+                <Icon className={cn('size-3.5 shrink-0', active ? 'text-accent' : 'text-ink-2')} strokeWidth={1.75} aria-hidden />
                 <span className="truncate">{title}</span>
               </button>
               {t.kind !== 'graph' ? (
@@ -115,7 +115,7 @@ export function TabBar({
                   type="button"
                   onClick={() => onClose(t.key)}
                   aria-label={`${title} 탭 닫기`}
-                  className={cn('ml-1 flex size-5 shrink-0 items-center justify-center rounded text-ink-3 hover:bg-hover hover:text-ink', !active && 'opacity-0 group-hover:opacity-100')}
+                  className={cn('ml-1 flex size-5 shrink-0 items-center justify-center rounded text-ink-2 hover:bg-hover hover:text-ink', !active && 'opacity-0 group-hover:opacity-100')}
                 >
                   <X className="size-3.5" strokeWidth={1.75} />
                 </button>

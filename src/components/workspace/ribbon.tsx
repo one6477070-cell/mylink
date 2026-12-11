@@ -2,6 +2,7 @@
 
 import {
   Bell,
+  Command,
   BookOpenText,
   CalendarDays,
   CircleUserRound,
@@ -12,11 +13,13 @@ import {
   Network,
   NotebookPen,
   Search,
+  Settings2,
   SquareUserRound,
   Waypoints,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { formatCombo } from '@/lib/hotkeys'
 import { todayKey } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useWs } from './context'
@@ -58,7 +61,7 @@ export function RibbonButton({
       <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden />
       {dot > 0 &&
         (count ? (
-          <span aria-hidden className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-white">
+          <span aria-hidden className="absolute -right-0.5 -top-0.5 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-on-accent">
             {dot > 99 ? '99+' : dot}
           </span>
         ) : (
@@ -76,37 +79,73 @@ export function useNewCounts() {
   return { ...c, total: ws.news.length }
 }
 
+/** 아이콘 줄에 놓이는 것. 순서를 바꾸고 숨길 수 있다 (내 화면 설정, 계정별). 묶음은 네 층위 순서 */
+export const RIBBON_DEFS: { id: string; label: string; icon: LucideIcon; group: 'knowledge' | 'record' | 'ops' | 'tools' }[] = [
+  { id: 'graph', label: '그래프 뷰', icon: Waypoints, group: 'knowledge' },
+  { id: 'structure', label: '구조 보기 (시스템별 칸)', icon: Network, group: 'knowledge' },
+  { id: 'journal', label: '오늘 내 훈련 일지', icon: NotebookPen, group: 'record' },
+  { id: 'feedback', label: '피드백 보관함', icon: MessageSquareText, group: 'record' },
+  { id: 'board', label: '이야기거리 판 (발제·담론)', icon: LayoutDashboard, group: 'record' },
+  { id: 'calendar', label: '공유 캘린더', icon: CalendarDays, group: 'ops' },
+  { id: 'manual', label: '스터디 매뉴얼', icon: BookOpenText, group: 'ops' },
+  { id: 'activity', label: '새 소식', icon: Bell, group: 'tools' },
+  { id: 'find', label: '찾기', icon: Search, group: 'tools' },
+  { id: 'new-note', label: '새 노트', icon: FilePlus2, group: 'tools' },
+  { id: 'palette', label: '명령 찾기', icon: Command, group: 'tools' },
+  { id: 'actor', label: '내 배우 페이지', icon: SquareUserRound, group: 'tools' },
+]
+
+/** 설정의 순서와 숨김을 적용한 아이콘 줄 */
+export function ribbonOrder(order: string[], hidden: string[]) {
+  const known = RIBBON_DEFS.map((d) => d.id)
+  const ids = [...order.filter((id) => known.includes(id)), ...known.filter((id) => !order.includes(id))]
+  return ids.map((id) => RIBBON_DEFS.find((d) => d.id === id)!).map((d) => ({ ...d, hidden: hidden.includes(d.id) }))
+}
+
+/** 기본으로 숨겨 두는 것 (명령 찾기는 단축키로 충분해서) */
+export const RIBBON_DEFAULT_HIDDEN = ['palette']
+
 export function Ribbon({ activeKind, onNewNote }: { activeKind: string; onNewNote: () => void }) {
   const ws = useWs()
   const n = useNewCounts()
+  const s = ws.settings
+  const hidden = s.ribbonOrder.length || s.ribbonHidden.length ? s.ribbonHidden : RIBBON_DEFAULT_HIDDEN
+  const items = ribbonOrder(s.ribbonOrder, hidden).filter((d) => !d.hidden)
+  const findKey = formatCombo(ws.hotkey('find'))
+  const paletteKey = formatCombo(ws.hotkey('palette'))
+
+  const props = (id: string): { active?: boolean; dot?: number; count?: boolean; onClick: () => void; label?: string } => {
+    switch (id) {
+      case 'graph': return { active: activeKind === 'graph', onClick: () => ws.open({ kind: 'graph' }) }
+      case 'structure': return { active: activeKind === 'structure', onClick: () => ws.open({ kind: 'structure' }) }
+      case 'journal': return { active: activeKind === 'journal', onClick: () => ws.open({ kind: 'journal', date: todayKey(), uid: ws.user.uid }) }
+      case 'feedback': return { active: activeKind === 'feedback', dot: n.feedback, onClick: () => ws.open({ kind: 'feedback' }) }
+      case 'board': return { active: activeKind === 'board', dot: n.board, onClick: () => ws.open({ kind: 'board' }) }
+      case 'calendar': return { active: activeKind === 'calendar', dot: n.calendar + n.journals, onClick: () => ws.open({ kind: 'calendar' }) }
+      case 'manual': return { active: activeKind === 'manual', onClick: () => ws.open({ kind: 'manual' }) }
+      case 'activity': return { active: activeKind === 'activity', dot: n.total, count: true, onClick: () => ws.open({ kind: 'activity' }) }
+      case 'find': return { label: findKey ? `찾기 (${findKey})` : '찾기', onClick: ws.openQuick }
+      case 'new-note': return { onClick: onNewNote }
+      case 'palette': return { label: paletteKey ? `명령 찾기 (${paletteKey})` : '명령 찾기', onClick: ws.openPalette }
+      case 'actor': return { active: activeKind === 'actor', onClick: () => ws.open({ kind: 'actor', uid: ws.user.uid }) }
+      default: return { onClick: () => {} }
+    }
+  }
+
   return (
-    <nav aria-label="바로 가기" className="flex w-12 shrink-0 flex-col items-center gap-1 border-r border-line bg-app py-2">
-      {/* 층위별 묶음: 지식(영구 노트) · 기록 · 운영 */}
-      <RibbonButton icon={Waypoints} label="그래프 뷰" active={activeKind === 'graph'} onClick={() => ws.open({ kind: 'graph' })} />
-      <RibbonButton icon={Network} label="구조 보기 (시스템별 칸)" active={activeKind === 'structure'} onClick={() => ws.open({ kind: 'structure' })} />
-      <div className="my-1 h-px w-6 bg-line" />
-      <RibbonButton
-        icon={NotebookPen}
-        label="오늘 내 훈련 일지"
-        active={activeKind === 'journal'}
-        onClick={() => ws.open({ kind: 'journal', date: todayKey(), uid: ws.user.uid })}
-      />
-      <RibbonButton icon={MessageSquareText} label="피드백 보관함" active={activeKind === 'feedback'} dot={n.feedback} onClick={() => ws.open({ kind: 'feedback' })} />
-      <RibbonButton icon={LayoutDashboard} label="이야기거리 판 (발제·담론)" active={activeKind === 'board'} dot={n.board} onClick={() => ws.open({ kind: 'board' })} />
-      <div className="my-1 h-px w-6 bg-line" />
-      <RibbonButton icon={CalendarDays} label="공유 캘린더" active={activeKind === 'calendar'} dot={n.calendar + n.journals} onClick={() => ws.open({ kind: 'calendar' })} />
-      <RibbonButton icon={BookOpenText} label="스터디 매뉴얼" active={activeKind === 'manual'} onClick={() => ws.open({ kind: 'manual' })} />
-      <div className="my-1 h-px w-6 bg-line" />
-      <RibbonButton icon={Bell} label="새 소식" active={activeKind === 'activity'} dot={n.total} count onClick={() => ws.open({ kind: 'activity' })} />
-      <RibbonButton icon={Search} label="찾기 (⌘O)" onClick={ws.openQuick} />
-      <RibbonButton icon={FilePlus2} label="새 노트" onClick={onNewNote} />
+    <nav aria-label="바로 가기" className="thin-scroll flex w-12 shrink-0 flex-col items-center gap-1 overflow-y-auto border-r border-line bg-app py-2">
+      {/* 층위별 묶음: 지식(영구 노트) · 기록 · 운영 · 도구. 묶음이 바뀌는 곳에 가는 줄 */}
+      {items.map((d, i) => {
+        const p = props(d.id)
+        return (
+          <Fragment key={d.id}>
+            {i > 0 && items[i - 1].group !== d.group && <div className="my-1 h-px w-6 shrink-0 bg-line" />}
+            <RibbonButton icon={d.icon} label={p.label ?? d.label} active={p.active} dot={p.dot} count={p.count} onClick={p.onClick} />
+          </Fragment>
+        )
+      })}
       <div className="flex-1" />
-      <RibbonButton
-        icon={SquareUserRound}
-        label="내 배우 페이지"
-        active={activeKind === 'actor'}
-        onClick={() => ws.open({ kind: 'actor', uid: ws.user.uid })}
-      />
+      <RibbonButton icon={Settings2} label="화면 설정" onClick={() => ws.openSettings()} />
       <AccountMenu />
     </nav>
   )
@@ -137,7 +176,7 @@ function AccountMenu() {
         onClick={() => setOpen((v) => !v)}
       />
       {open && (
-        <div className="absolute bottom-0 left-11 z-50 w-72 rounded-lg border border-line bg-raised p-3 text-sm shadow-[0_12px_32px_rgb(40_30_20/0.14)]">
+        <div className="absolute bottom-0 left-11 z-50 w-72 rounded-lg border border-line bg-raised p-3 text-sm shadow-[0_12px_32px_rgb(var(--shadow)/0.14)]">
           <AccountPanel onDone={() => setOpen(false)} />
         </div>
       )}

@@ -11,6 +11,7 @@ import {
   Network,
   NotebookPen,
   Search,
+  Settings2,
   SquareUserRound,
   Waypoints,
   type LucideIcon,
@@ -54,6 +55,7 @@ export function MobileBar({ activeKind, onNewNote }: { activeKind: string; onNew
               <Tile icon={SquareUserRound} label="배우 페이지" onClick={() => go({ kind: 'actor', uid: ws.user.uid })} />
               <Tile icon={Search} label="찾기" onClick={() => { setMore(false); ws.openQuick() }} />
               <Tile icon={FilePlus2} label="새 노트" onClick={() => { setMore(false); onNewNote() }} />
+              <Tile icon={Settings2} label="화면 설정" onClick={() => { setMore(false); ws.openSettings() }} />
             </div>
             <div className="mt-4 border-t border-line pt-4">
               <AccountPanel onDone={() => setMore(false)} />
@@ -87,7 +89,7 @@ function Tile({ icon: Icon, label, dot = 0, onClick }: { icon: LucideIcon; label
       <Icon className="size-5 text-ink-2" strokeWidth={1.75} aria-hidden />
       {label}
       {dot > 0 && (
-        <span aria-hidden className="absolute right-3 top-2 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-white">
+        <span aria-hidden className="absolute right-3 top-2 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-on-accent">
           {dot > 99 ? '99+' : dot}
         </span>
       )}

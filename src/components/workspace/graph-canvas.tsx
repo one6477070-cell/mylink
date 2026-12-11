@@ -15,14 +15,38 @@ import type { GraphLink, GraphNode } from '@/lib/graph-data'
  */
 
 const FONT = '"Pretendard Variable", Pretendard, -apple-system, sans-serif'
-const C = {
+const LIGHT = {
   note: '#8b817a',
   memo: '#b9afa8',
   text: '#3a3330',
-  textDim: '#8b817a',
+  textDim: '#766c66',
   line: '#d2c8c1',
-  accent: '#5b5fc7',
+  link: '#bfb4ac',
+  accent: '#4f53b8',
   bg: '#f6f1ed',
+}
+/** 어둡게 (globals.css의 html[data-theme='dark']와 같은 색) */
+const DARK: typeof LIGHT = {
+  note: '#a39a93',
+  memo: '#716a65',
+  text: '#ece7e3',
+  textDim: '#9a928c',
+  line: '#45413e',
+  link: '#5a5450',
+  accent: '#8f93ec',
+  bg: '#222120',
+}
+
+/** 지금 화면이 어둡게인지 (내 화면 설정이 <html data-theme>을 바꾼다) */
+function useDark(): boolean {
+  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
+  useEffect(() => {
+    const el = document.documentElement
+    const mo = new MutationObserver(() => setDark(el.dataset.theme === 'dark'))
+    mo.observe(el, { attributes: true, attributeFilter: ['data-theme'] })
+    return () => mo.disconnect()
+  }, [])
+  return dark
 }
 
 type NodeData = GraphNode & { r: number }
@@ -70,6 +94,9 @@ export default function GraphCanvas({
   const lastClick = useRef<{ id: string; at: number } | null>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
   const [hoverId, setHoverId] = useState<string | null>(null)
+  const C = useDark() ? DARK : LIGHT
+  // 좁은 화면(휴대폰)에서는 이름표가 겹치기 쉬워서 더 가까이 가야 나온다
+  const labelShift = box.w > 0 && box.w < 560 ? 0.3 : 0
 
   const graphData = useMemo(() => {
     const prev = cache.current
@@ -200,7 +227,7 @@ export default function GraphCanvas({
       // 이름표: 가까이 볼수록, 또는 강조된 점만
       const near = focusSet?.has(node.id) && focusId !== null
       // 멀리서는 연결 많은 개념만, 가까이 갈수록 나머지와 메모 이름표가 나온다 (겹침 줄이기)
-      const from = node.kind === 'note' ? (node.degree >= 4 ? 0.45 : 0.85) : 1.25
+      const from = (node.kind === 'note' ? (node.degree >= 4 ? 0.45 : 0.85) : 1.25) + labelShift
       const zoomAlpha = compact ? (node.kind === 'note' ? 1 : 0) : Math.max(0, Math.min(1, (scale - from) / 0.35))
       const alpha = isHot || isSel ? 1 : near ? 0.95 : zoomAlpha
       if (alpha > 0.02) {
@@ -215,7 +242,7 @@ export default function GraphCanvas({
       }
       ctx.restore()
     },
-    [focusSet, selectedId, focusId, personColors, compact],
+    [focusSet, selectedId, focusId, personColors, compact, C, labelShift],
   )
 
   const paintHit = useCallback((node: GNode, color: string, ctx: CanvasRenderingContext2D) => {
@@ -233,12 +260,12 @@ export default function GraphCanvas({
   )
   const linkColor = useCallback(
     (l: GLink) => {
-      const base = personColors && l.personColor ? l.personColor : l.kind === 'link' ? '#bfb4ac' : C.line
+      const base = personColors && l.personColor ? l.personColor : l.kind === 'link' ? C.link : C.line
       if (touches(l)) return personColors && l.personColor ? l.personColor : C.accent
       if (focusSet && !(focusSet.has(endId(l.source)) && focusSet.has(endId(l.target)))) return withAlpha(base, 0.15)
       return l.kind === 'link' ? withAlpha(base, personColors ? 0.85 : 1) : withAlpha(base, 0.9)
     },
-    [personColors, touches, focusSet],
+    [personColors, touches, focusSet, C],
   )
   const linkWidth = useCallback((l: GLink) => (touches(l) ? 1.8 : l.kind === 'link' ? 1.1 : 0.8), [touches])
 
@@ -272,7 +299,7 @@ export default function GraphCanvas({
       ctx.fillText(l.label, x, y + size * 0.05)
       ctx.restore()
     },
-    [relationLabels, touches, focusSet],
+    [relationLabels, touches, focusSet, C],
   )
 
   const handleClick = (n: GNode) => {

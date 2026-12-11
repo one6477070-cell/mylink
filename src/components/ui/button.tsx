@@ -8,7 +8,7 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         /** 화면에서 가장 중요한 동작 하나에만 */
-        primary: 'bg-accent text-white hover:brightness-110',
+        primary: 'bg-accent text-on-accent hover:brightness-110',
         outline: 'border border-line bg-raised text-ink hover:bg-hover',
         ghost: 'text-ink-2 hover:bg-hover hover:text-ink',
         danger: 'border border-danger/40 text-danger hover:bg-danger/10',

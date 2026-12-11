@@ -17,7 +17,7 @@ export function Dialog({ title, onClose, children, wide = false }: { title: stri
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={`flex max-h-[78vh] w-full flex-col rounded-xl border border-line bg-raised shadow-[0_24px_64px_rgb(40_30_20/0.2)] md:ml-[18vw] ${wide ? 'max-w-2xl' : 'max-w-lg'}`}
+        className={`flex max-h-[78vh] w-full flex-col rounded-xl border border-line bg-raised shadow-[0_24px_64px_rgb(var(--shadow)/0.2)] md:ml-[18vw] ${wide ? 'max-w-2xl' : 'max-w-lg'}`}
       >
         <div className="flex items-center gap-2 border-b border-line px-4 py-3">
           <p className="flex-1 font-semibold text-ink">{title}</p>

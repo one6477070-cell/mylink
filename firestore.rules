@@ -57,6 +57,24 @@ service cloud.firestore {
         allow delete: if isAdmin(spaceId) && request.auth.uid != uid;
       }
 
+      // 내 화면 설정: 계정마다 한 장. 본인만 읽고 쓴다 (src/lib/settings.ts)
+      match /settings/{uid} {
+        allow read, delete: if isMember(spaceId) && request.auth.uid == uid;
+        allow create, update: if isMember(spaceId) && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['theme', 'fontSize', 'wide', 'font', 'home', 'pinned',
+               'ribbonOrder', 'ribbonHidden', 'hotkeys', 'recent', 'updatedAt'])
+          && request.resource.data.theme in ['light', 'dark', 'system']
+          && request.resource.data.fontSize in ['small', 'normal', 'large']
+          && request.resource.data.font in ['sans', 'serif']
+          && request.resource.data.home in ['last', 'graph', 'journal']
+          && request.resource.data.wide is bool
+          && request.resource.data.pinned is list && request.resource.data.pinned.size() <= 30
+          && request.resource.data.ribbonOrder is list && request.resource.data.ribbonOrder.size() <= 30
+          && request.resource.data.ribbonHidden is list && request.resource.data.ribbonHidden.size() <= 30
+          && request.resource.data.hotkeys is map && request.resource.data.hotkeys.size() <= 60
+          && request.resource.data.recent is list && request.resource.data.recent.size() <= 8;
+      }
+
       // 조각: 멤버만 읽고 쓴다
       match /fragments/{fragmentId} {
         allow read: if isMember(spaceId);

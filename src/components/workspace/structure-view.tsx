@@ -82,7 +82,7 @@ function SystemCard({ root }: { root: TreeNode }) {
   const f = ws.model.byId.get(root.id)
   if (!f) return null
   return (
-    <section aria-label={`${f.text} 칸`} className="flex flex-col rounded-xl border border-line bg-raised shadow-[0_1px_2px_rgb(40_30_20/0.05)]">
+    <section aria-label={`${f.text} 칸`} className="flex flex-col rounded-xl border border-line bg-raised shadow-[0_1px_2px_rgb(var(--shadow)/0.05)]">
       <header className="flex items-start gap-2 border-b border-line px-4 pb-2.5 pt-3">
         <div className="min-w-0 flex-1">
           <button type="button" onClick={() => ws.open({ kind: 'note', id: f.id })} className="text-left text-base font-semibold leading-snug text-ink hover:text-accent">

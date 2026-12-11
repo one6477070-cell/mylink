@@ -40,9 +40,9 @@ function GraphSketch({ className }: { className?: string }) {
         <line key={`${a}-${b}`} x1={nodes[a][0]} y1={nodes[a][1]} x2={nodes[b][0]} y2={nodes[b][1]} stroke="#d2c8c1" strokeWidth={1.4} />
       ))}
       {nodes.map(([x, y, r], i) => (
-        <circle key={i} cx={x} cy={y} r={r} fill={i === 0 ? '#5b5fc7' : i < 6 ? '#8b817a' : '#b9afa8'} />
+        <circle key={i} cx={x} cy={y} r={r} fill={i === 0 ? '#4f53b8' : i < 6 ? '#8b817a' : '#b9afa8'} />
       ))}
-      <circle cx={300} cy={210} r={24} fill="none" stroke="#5b5fc7" strokeOpacity={0.25} strokeWidth={8} />
+      <circle cx={300} cy={210} r={24} fill="none" stroke="#4f53b8" strokeOpacity={0.25} strokeWidth={8} />
     </svg>
   )
 }
@@ -54,7 +54,7 @@ export default function Home() {
 
       <div className="relative z-10 max-w-[34rem] px-6 pb-16 lg:pl-[7vw] lg:pt-[16vh]">
         <p className="flex items-center gap-2 text-sm font-semibold text-ink-2">
-          <span className="flex size-7 items-center justify-center rounded-md bg-accent text-white">
+          <span className="flex size-7 items-center justify-center rounded-md bg-accent text-on-accent">
             <Waypoints className="size-4" strokeWidth={1.75} aria-hidden />
           </span>
           연결 지도

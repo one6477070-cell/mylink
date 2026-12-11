@@ -8,6 +8,7 @@ import { cleanKeyword, displayThought, findWikiLinks, keywordId, keywordKey, mat
 import { RELATIONS, RELATION_ORDER, arrowFrom, relationFrom } from '@/lib/relations'
 import type { Journal } from '@/lib/types'
 import { cn } from '@/lib/utils'
+import { outlineOf } from './markdown'
 import { useWs, whoDid } from './context'
 import { RelationSelect, choiceOf, endsOf, type RelationChoice } from './relation-select'
 
@@ -34,11 +35,40 @@ export function RightSidebar({ noteId, journal }: { noteId: string | null; journ
   return (
     <Aside>
       <Header title={fragmentLabel(note, 28)} />
+      {note.kind === 'keyword' && <Outline body={note.body} />}
       <Backlinks id={note.id} title={note.kind === 'keyword' ? note.text : null} />
       {note.kind === 'keyword' && <OutLinks body={note.body} />}
       {note.kind === 'keyword' && <Unlinked id={note.id} title={note.text} />}
       <Relations id={note.id} />
     </Aside>
+  )
+}
+
+/**
+ * 목차: 본문 제목이 둘 이상일 때만. 누르면 그 제목으로 내려간다
+ * (옵시디언 Outline, Heptabase의 Table of contents)
+ */
+function Outline({ body }: { body: string }) {
+  const items = outlineOf(body)
+  if (items.length < 2) return null
+  const top = Math.min(...items.map((h) => h.level))
+  return (
+    <Section title="목차" count={items.length}>
+      <ul>
+        {items.map((h) => (
+          <li key={h.n}>
+            <button
+              type="button"
+              onClick={() => document.querySelector(`[data-note-body] [data-h="${h.n}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+              className="block w-full truncate rounded-md py-1 pr-3 text-left text-[13px] text-ink-2 hover:bg-hover hover:text-ink"
+              style={{ paddingLeft: `${0.75 + (h.level - top) * 0.85}rem` }}
+            >
+              {h.text}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Section>
   )
 }
 
@@ -137,6 +167,7 @@ function Backlinks({ id, title }: { id: string; title: string | null }) {
               title={f.text}
               snippet={title ? lineWith(f.body, title) : undefined}
               onClick={() => ws.open({ kind: 'note', id: f.id })}
+              preview={f.id}
             />
           )
         })}
@@ -162,6 +193,7 @@ function OutLinks({ body }: { body: string }) {
               dashed={!exists}
               snippet={exists ? undefined : '아직 없는 노트예요. 누르면 만들어요'}
               onClick={() => ws.openTitle(t)}
+              preview={exists ? keywordId(t) : undefined}
             />
           )
         })}
@@ -276,7 +308,7 @@ function Relations({ id }: { id: string }) {
                   <div className="flex items-start gap-2">
                     <span className="mt-[7px] h-[3px] w-3 shrink-0 rounded-full" style={{ background: ws.model.colorOf(l.createdBy.uid) }} aria-hidden />
                     <div className="min-w-0 flex-1">
-                      <button type="button" onClick={() => ws.open({ kind: 'note', id: other.id })} className="block max-w-full truncate text-left text-[13px] font-medium text-ink hover:text-accent">
+                      <button type="button" data-preview={other.id} onClick={() => ws.open({ kind: 'note', id: other.id })} className="block max-w-full truncate text-left text-[13px] font-medium text-ink hover:text-accent">
                         {arrowFrom(l, id) !== '—' && <span className="mr-1 text-ink-3">{arrowFrom(l, id)}</span>}
                         {fragmentLabel(other, 40)}
                       </button>
@@ -362,16 +394,19 @@ function Row({
   snippet,
   dashed = false,
   onClick,
+  preview,
 }: {
   icon: typeof FileText
   title: string
   snippet?: string
   dashed?: boolean
   onClick: () => void
+  /** 마우스를 올리면 미리 볼 노트 id */
+  preview?: string
 }) {
   return (
     <li>
-      <button type="button" onClick={onClick} className="flex w-full items-start gap-2 rounded-md px-3 py-1.5 text-left hover:bg-hover">
+      <button type="button" onClick={onClick} data-preview={preview} className="flex w-full items-start gap-2 rounded-md px-3 py-1.5 text-left hover:bg-hover">
         <Icon className="mt-0.5 size-3.5 shrink-0 text-ink-3" strokeWidth={1.75} aria-hidden />
         <span className="min-w-0">
           <span className={cn('block truncate text-[13px] font-medium', dashed ? 'text-ink-2 underline decoration-dashed underline-offset-2' : 'text-ink')}>{title}</span>

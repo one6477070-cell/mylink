@@ -38,6 +38,7 @@ import { journalId } from '../dates'
 import { cleanEvent } from '../events'
 import { cleanFeedback, cleanName, cleanPost, cleanProfile, cleanReply, toPostKind } from '../entries'
 import { displayThought } from '../keyword'
+import { normalizeSettings } from '../settings'
 import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, MapData, Person, Post, Profile, Reply, Revision, RevisionTarget, TrashItem, TrashKind } from '../types'
 import { EditConflict, keepRevision, type MapStore } from './types'
 
@@ -63,6 +64,8 @@ import { EditConflict, keepRevision, type MapStore } from './types'
  *   replies/{id}      한 줄 답글 { target: 'post'|'feedback', targetId, body, createdBy, createdAt }. 쓴 사람만 지운다
  *   spaces/{spaceId}.admins  운영진 uid 목록 (콘솔에서 넣는다). 멤버 빼기, 매뉴얼 잠그기(pages/manual.locked)
  *   members/{uid}.name       본인만 바꾼다 (스터디에서 쓸 이름)
+ *   settings/{uid}    내 화면 설정 { theme, fontSize, wide, font, home, pinned, ribbonOrder, ribbonHidden, hotkeys, recent, updatedAt }
+ *                     본인만 읽고 쓴다 (src/lib/settings.ts)
  */
 
 const toMs = (v: unknown) =>
@@ -204,6 +207,7 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
   const membersCol = collection(db, 'spaces', spaceId, 'members')
   const manualRef = doc(db, 'spaces', spaceId, 'pages', 'manual')
   const memberRef = (uid: string) => doc(db, 'spaces', spaceId, 'members', uid)
+  const settingsRef = (uid: string) => doc(db, 'spaces', spaceId, 'settings', uid)
 
   const trashCol = collection(db, 'spaces', spaceId, 'trash')
   const repliesCol = collection(db, 'spaces', spaceId, 'replies')
@@ -324,6 +328,19 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
         ),
       ]
       return () => stops.forEach((stop) => stop())
+    },
+
+    watchSettings(user, cb) {
+      return onSnapshot(
+        settingsRef(user.uid),
+        (snap) => cb(snap.exists() ? normalizeSettings(snap.data()) : null),
+        // 설정을 못 읽어도 지도는 쓸 수 있게 기본값으로
+        () => cb(null),
+      )
+    },
+
+    async saveSettings(user, s) {
+      await setDoc(settingsRef(user.uid), { ...normalizeSettings(s), updatedAt: serverTimestamp() })
     },
 
     async renameMe(user, raw) {
