@@ -180,9 +180,10 @@ function PostDetail({ post, onEdit, onClose }: { post: Post; onEdit: () => void;
               className="size-8"
               aria-label="카드 지우기"
               onClick={() =>
-                void ws.run(async () => {
-                  await ws.store.removePost(ws.user, post.id)
+                void ws.remove(async () => {
+                  const t = await ws.store.removePost(ws.user, post.id)
                   onClose()
+                  return t
                 }, '카드를 지웠어요')
               }
             >

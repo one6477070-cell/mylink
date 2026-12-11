@@ -146,7 +146,7 @@ function FeedbackCard({ f, onEdit }: { f: Feedback; onEdit: () => void }) {
               variant="ghost"
               className="size-7"
               aria-label="피드백 지우기"
-              onClick={() => void ws.run(() => ws.store.removeFeedback(ws.user, f.id), '피드백을 지웠어요')}
+              onClick={() => void ws.remove(() => ws.store.removeFeedback(ws.user, f.id), '피드백을 지웠어요')}
             >
               <Trash2 />
             </Button>

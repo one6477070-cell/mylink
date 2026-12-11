@@ -27,8 +27,9 @@ import { RightSidebar } from './right-sidebar'
 import { StatusBar } from './status-bar'
 import { StructureView } from './structure-view'
 import { TabBar } from './tab-bar'
+import { TrashDialog } from './trash-dialog'
 
-type Toast = { id: number; text: string; tone: 'info' | 'error' }
+type Toast = { id: number; text: string; tone: 'info' | 'error'; action?: { label: string; run: () => void } }
 
 const GRAPH_TAB: Tab = { key: 'graph', kind: 'graph' }
 
@@ -86,7 +87,7 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
   const say = useCallback((text: string, tone: Toast['tone'] = 'info') => setToast({ id: Date.now(), text, tone }), [])
   useEffect(() => {
     if (!toast) return
-    const t = window.setTimeout(() => setToast(null), toast.tone === 'error' ? 6000 : 2400)
+    const t = window.setTimeout(() => setToast(null), toast.tone === 'error' || toast.action ? 6000 : 2400)
     return () => window.clearTimeout(t)
   }, [toast])
 
@@ -103,6 +104,31 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
     },
     [say],
   )
+
+  const remove = useCallback(
+    async (job: () => Promise<string>, done: string) => {
+      try {
+        const trashId = await job()
+        setToast({
+          id: Date.now(),
+          text: done,
+          tone: 'info',
+          action: trashId
+            ? {
+                label: '되돌리기',
+                run: () => void run(() => store.restoreTrash(user, trashId), '되돌렸어요'),
+              }
+            : undefined,
+        })
+        return true
+      } catch (e) {
+        say(describeError(e), 'error')
+        return false
+      }
+    },
+    [run, say, store, user],
+  )
+  const [trashOpen, setTrashOpen] = useState(false)
 
   // 뒤로·앞으로: 이 화면 안에서 지나온 탭과 노트 (브라우저 주소는 바꾸지 않는다)
   const history = useRef<{ list: TabInput[]; at: number }>({ list: [{ kind: 'graph' }], at: 0 })
@@ -234,6 +260,8 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
     openTitle,
     run,
     say,
+    remove,
+    openTrash: () => setTrashOpen(true),
     filters: prefs.filters,
     setFilters: (filters) => setPrefs({ filters }),
     highlight: highlight?.ids ?? null,
@@ -335,6 +363,7 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
 
         {quick && <QuickSwitcher onClose={() => setQuick(false)} />}
         {newNote && <NewNoteDialog onClose={() => setNewNote(false)} />}
+        {trashOpen && <TrashDialog onClose={() => setTrashOpen(false)} />}
 
         {toast && (
           <div
@@ -346,6 +375,18 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
             )}
           >
             {toast.text}
+            {toast.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  toast.action?.run()
+                  setToast(null)
+                }}
+                className="ml-3 font-semibold text-accent hover:underline"
+              >
+                {toast.action.label}
+              </button>
+            )}
           </div>
         )}
       </div>

@@ -19,6 +19,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { todayKey } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useWs } from './context'
+import { CarryDialog, hasDemoToCarry } from './carry-dialog'
 import { ImportPanel } from './import-panel'
 
 /** 왼쪽 끝 아이콘 줄. 아이콘은 한 세트·한 굵기·한 색, 켜진 것만 강조색 */
@@ -91,6 +92,9 @@ function AccountMenu() {
   const [confirmClear, setConfirmClear] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const demo = ws.store.mode === 'demo'
+  const [carry, setCarry] = useState(false)
+  // 팀 모드에서만: 이 브라우저에 옮길 체험 지도가 있는지 (메뉴를 열 때 한 번 본다)
+  const [canCarry, setCanCarry] = useState(false)
 
   useEffect(() => {
     if (!open) return
@@ -110,6 +114,7 @@ function AccountMenu() {
         onClick={() => {
           setOpen((v) => !v)
           setConfirmClear(false)
+          if (!demo) setCanCarry(hasDemoToCarry())
         }}
       />
       {open && (
@@ -149,6 +154,22 @@ function AccountMenu() {
           <div className="mt-3 border-t border-line pt-3">
             <ImportPanel onDone={() => setOpen(false)} />
           </div>
+          <div className="mt-3 flex flex-col gap-1.5 border-t border-line pt-3">
+            {!demo && canCarry && (
+              <MenuRow onClick={() => {
+                setCarry(true)
+                setOpen(false)
+              }}>
+                체험 지도에서 옮기기
+              </MenuRow>
+            )}
+            <MenuRow onClick={() => {
+              ws.openTrash()
+              setOpen(false)
+            }}>
+              휴지통
+            </MenuRow>
+          </div>
           {!demo && (
             <div className="mt-3 border-t border-line pt-2">
               <MenuRow onClick={() => void ws.store.signOut()}>로그아웃</MenuRow>
@@ -156,6 +177,7 @@ function AccountMenu() {
           )}
         </div>
       )}
+      {carry && <CarryDialog onClose={() => setCarry(false)} />}
     </div>
   )
 }

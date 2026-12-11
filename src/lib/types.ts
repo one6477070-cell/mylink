@@ -144,6 +144,36 @@ export type Manual = {
   updatedAt: number
 }
 
+/** 수정 이력: 덮어쓰기 전의 본문 한 판. by·at은 그 판을 쓴 사람과 때 */
+export type Revision = {
+  id: string
+  body: string
+  by: Person
+  at: number
+}
+
+/** 고친 기록을 남기는 글: 개념 노트 본문, 스터디 매뉴얼 */
+export type RevisionTarget = { kind: 'note'; id: string } | { kind: 'manual' }
+
+export type TrashKind = 'note' | 'feedback' | 'post' | 'event'
+
+/**
+ * 휴지통: 지운 것을 그대로 보관해 되돌릴 수 있게 한다. 지운 사람만 보고 되돌린다.
+ * data는 지우기 전 모습, links는 노트와 함께 끊긴 내 선
+ */
+export type TrashItem = {
+  id: string
+  kind: TrashKind
+  /** 목록에 보일 이름 */
+  label: string
+  /** 원래 문서 id */
+  targetId: string
+  data: Record<string, unknown>
+  links: Link[]
+  deletedBy: Person
+  deletedAt: number
+}
+
 export type MapData = {
   fragments: Fragment[]
   links: Link[]

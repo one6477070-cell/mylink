@@ -214,7 +214,7 @@ function DayPanel({ day, events, journals }: { day: string; events: CalEvent[]; 
                       variant="ghost"
                       className="size-7"
                       aria-label="일정 지우기"
-                      onClick={() => void ws.run(() => ws.store.removeEvent(ws.user, e.id), '일정을 지웠어요')}
+                      onClick={() => void ws.remove(() => ws.store.removeEvent(ws.user, e.id), '일정을 지웠어요')}
                     >
                       <Trash2 />
                     </Button>

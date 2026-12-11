@@ -61,6 +61,10 @@ export type Workspace = {
   /** 저장소 작업을 돌리고 결과를 알려 준다. 성공하면 true */
   run: (job: () => Promise<void>, done?: string) => Promise<boolean>
   say: (text: string, tone?: 'info' | 'error') => void
+  /** 지우기: 휴지통에 넣고 '지웠어요 · 되돌리기' 알림을 띄운다 */
+  remove: (job: () => Promise<string>, done: string) => Promise<boolean>
+  /** 휴지통 열기 */
+  openTrash: () => void
   filters: GraphFilters
   setFilters: (f: GraphFilters) => void
   /** 구조 보기에서 '그래프에서 이것만 보기' */

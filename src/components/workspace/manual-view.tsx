@@ -10,6 +10,7 @@ import { PersonName, ViewHeader } from './bits'
 import { useWs } from './context'
 import { LinkEditor } from './link-editor'
 import { Markdown } from './markdown'
+import { RevisionsButton } from './revisions'
 
 /** 스터디 매뉴얼: 스터디에 한 편. 누구나 고치고, 마지막으로 고친 사람이 남는다 */
 export function ManualView() {
@@ -17,13 +18,17 @@ export function ManualView() {
   const manual = ws.model.manual
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
+  const [base, setBase] = useState<number | undefined>(undefined)
+  // 내가 고치는 동안 다른 사람이 저장했는지
+  const conflict = editing && manual !== null && manual.updatedAt !== base && manual.updatedBy !== null && manual.updatedBy.uid !== ws.user.uid
 
   const start = (text: string) => {
     setDraft(text)
+    setBase(manual?.updatedAt)
     setEditing(true)
   }
   const save = async () => {
-    const ok = await ws.run(() => ws.store.saveManual(ws.user, draft), '매뉴얼을 고쳤어요')
+    const ok = await ws.run(() => ws.store.saveManual(ws.user, draft, conflict ? manual?.updatedAt : base), '매뉴얼을 고쳤어요')
     if (ok) setEditing(false)
   }
 
@@ -35,6 +40,9 @@ export function ManualView() {
             <Button variant="outline" onClick={() => start(manual.body)}>
               <Pencil /> 고치기
             </Button>
+          )}
+          {!editing && manual?.updatedBy && (
+            <RevisionsButton target={{ kind: 'manual' }} stamp={manual.updatedAt} onRestore={(body) => ws.store.saveManual(ws.user, body)} />
           )}
           {editing && (
             <Button variant="ghost" onClick={() => setEditing(false)}>
@@ -52,6 +60,26 @@ export function ManualView() {
         <div className="mt-6">
           {editing ? (
             <>
+              {conflict && manual && (
+                <div role="alert" className="mb-3 rounded-lg border border-[#e2c48a] bg-[#fbf3e2] p-3 text-sm leading-relaxed text-ink">
+                  <p className="font-semibold">그 사이 {manual.updatedBy?.name}님이 매뉴얼을 고쳤어요.</p>
+                  <p className="mt-0.5 text-ink-2">저장하면 내 글로 덮어써요. 덮어써도 상대 글은 고친 기록에 남아요.</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <Button size="sm" variant="outline" onClick={() => {
+                      setDraft(`${manual.body}\n\n---\n${draft}`)
+                      setBase(manual.updatedAt)
+                    }}>
+                      상대 글 위에 내 글 붙이기
+                    </Button>
+                    <Button size="sm" variant="ghost" onClick={() => {
+                      setDraft(manual.body)
+                      setBase(manual.updatedAt)
+                    }}>
+                      내 수정 버리고 새 글 불러오기
+                    </Button>
+                  </div>
+                </div>
+              )}
               <LinkEditor
                 value={draft}
                 onChange={setDraft}

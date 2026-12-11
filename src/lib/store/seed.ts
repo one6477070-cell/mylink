@@ -1,7 +1,7 @@
 import { keywordId, keywordKey, linkId, orderPair } from '../keyword'
 import { RELATIONS } from '../relations'
 import { addDays, dateKey, journalId } from '../dates'
-import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, Person, Post, Profile, Relation } from '../types'
+import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, Person, Post, Profile, Relation, Revision, TrashItem } from '../types'
 
 /** 체험 모드에서 '나' */
 export const DEMO_USER: Person = { uid: 'demo-me', name: '나' }
@@ -19,6 +19,9 @@ export type DemoState = {
   posts: Record<string, Post>
   profiles: Record<string, Profile>
   manual: Manual | null
+  /** 수정 이력: 'note:id' 또는 'manual' → 새것부터 */
+  revisions: Record<string, Revision[]>
+  trash: Record<string, TrashItem>
 }
 
 /**
@@ -231,5 +234,5 @@ export function createSeed(now = Date.now()): DemoState {
     updatedAt: now - 48 * hour,
   }
 
-  return { fragments, links, events, journals, feedback, posts, profiles, manual }
+  return { fragments, links, events, journals, feedback, posts, profiles, manual, revisions: {}, trash: {} }
 }

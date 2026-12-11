@@ -10,6 +10,7 @@ import type { Fragment } from '@/lib/types'
 import { useWs, whoDid } from './context'
 import { LinkEditor } from './link-editor'
 import { Markdown } from './markdown'
+import { RevisionsButton } from './revisions'
 
 /** 노트 탭: 제목, 속성, 본문(읽기 ↔ 편집) */
 export function NoteView({ id }: { id: string }) {
@@ -52,7 +53,8 @@ function NoteBody({ f }: { f: Fragment }) {
       setEditing(false)
       return
     }
-    const ok = await ws.run(() => ws.store.updateBody(ws.user, f.id, draft), '고쳤어요')
+    // 그사이 남이 고친 걸 알고(안내가 보이는 채로) 저장하면 덮어쓰기, 아니면 처음 본 판 기준으로 확인
+    const ok = await ws.run(() => ws.store.updateBody(ws.user, f.id, draft, conflict ? f.updatedAt : base), '고쳤어요')
     if (ok) setEditing(false)
   }
 
@@ -70,6 +72,9 @@ function NoteBody({ f }: { f: Fragment }) {
             </span>
           ))}
           <span className="flex-1" />
+          {isNote && !editing && f.updatedBy && (
+            <RevisionsButton target={{ kind: 'note', id: f.id }} stamp={f.updatedAt} onRestore={(body) => ws.store.updateBody(ws.user, f.id, body)} />
+          )}
           {isNote &&
             (editing ? (
               <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
@@ -133,7 +138,7 @@ function NoteBody({ f }: { f: Fragment }) {
               {conflict && (
                 <div role="alert" className="mb-3 rounded-lg border border-[#e2c48a] bg-[#fbf3e2] p-3 text-sm leading-relaxed text-ink">
                   <p className="font-semibold">그 사이 {f.updatedBy?.name}님이 이 노트를 고쳤어요.</p>
-                  <p className="mt-0.5 text-ink-2">저장하면 내 글로 덮어써요. 상대 글을 먼저 보고 합칠 수도 있어요.</p>
+                  <p className="mt-0.5 text-ink-2">저장하면 내 글로 덮어써요. 덮어써도 상대 글은 고친 기록에 남아요.</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <Button size="sm" variant="outline" onClick={() => {
                       setDraft(`${f.body}\n\n---\n${draft}`)
@@ -184,16 +189,17 @@ function NoteBody({ f }: { f: Fragment }) {
           <div className="mt-16 flex items-center gap-2 border-t border-line pt-4">
             {confirmRemove ? (
               <>
-                <Button size="sm" variant="danger" onClick={() => void ws.run(async () => {
-                  await ws.store.removeFragment(ws.user, f.id)
+                <Button size="sm" variant="danger" onClick={() => void ws.remove(async () => {
+                  const t = await ws.store.removeFragment(ws.user, f.id)
                   ws.select(null)
+                  return t
                 }, '지웠어요')}>
                   지우기
                 </Button>
                 <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(false)}>
                   그만두기
                 </Button>
-                <span className="text-xs text-ink-3">지우면 되돌릴 수 없어요.</span>
+                <span className="text-xs text-ink-3">지운 노트는 휴지통에서 되돌릴 수 있어요.</span>
               </>
             ) : (
               <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(true)}>
