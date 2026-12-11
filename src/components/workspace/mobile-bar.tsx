@@ -36,7 +36,7 @@ export function MobileBar({ activeKind, onNewNote }: { activeKind: string; onNew
   }
   return (
     <>
-      <nav aria-label="바로 가기" className="flex h-14 shrink-0 items-stretch border-t border-line bg-app pb-[env(safe-area-inset-bottom)]">
+      <nav aria-label="바로 가기" className="flex h-[calc(3.5rem+env(safe-area-inset-bottom))] shrink-0 items-stretch border-t border-line bg-app pb-[env(safe-area-inset-bottom)]">
         <BarButton icon={Waypoints} label="그래프" active={activeKind === 'graph'} onClick={() => go({ kind: 'graph' })} />
         <BarButton icon={NotebookPen} label="오늘 일지" active={activeKind === 'journal'} onClick={() => go({ kind: 'journal', date: todayKey(), uid: ws.user.uid })} />
         <BarButton icon={MessageSquareText} label="피드백" active={activeKind === 'feedback'} dot={n.feedback} onClick={() => go({ kind: 'feedback' })} />

@@ -474,7 +474,7 @@ export function Workspace({
 
   return (
     <WorkspaceContext.Provider value={ws}>
-      <div className="flex h-dvh flex-col overflow-hidden bg-app text-ink">
+      <div className="flex h-dvh flex-col overflow-hidden bg-app pt-[env(safe-area-inset-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-ink">
         <div className="flex min-h-0 flex-1">
           {!narrow && <Ribbon activeKind={active.kind} onNewNote={() => setNewNote(true)} />}
 
@@ -569,7 +569,7 @@ export function Workspace({
             key={toast.id}
             role={toast.tone === 'error' ? 'alert' : 'status'}
             className={cn(
-              'fixed bottom-16 left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border bg-raised px-4 py-2 text-sm shadow-[0_8px_24px_rgb(var(--shadow)/0.14)]',
+              'fixed bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 z-[70] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-lg border bg-raised px-4 py-2 text-sm shadow-[0_8px_24px_rgb(var(--shadow)/0.14)]',
               toast.tone === 'error' ? 'border-danger/50 text-danger' : 'border-line text-ink',
             )}
           >

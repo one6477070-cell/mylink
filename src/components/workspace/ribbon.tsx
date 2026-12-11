@@ -188,6 +188,8 @@ function AccountMenu() {
 export function AccountPanel({ onDone }: { onDone: () => void }) {
   const ws = useWs()
   const [confirmClear, setConfirmClear] = useState(false)
+  // 로그아웃은 메뉴 맨 아래라 잘못 누르기 쉽다: 한 번 더 묻는다
+  const [confirmOut, setConfirmOut] = useState(false)
   const demo = ws.store.mode === 'demo'
   const [carry, setCarry] = useState(false)
   // 팀 모드에서만: 이 브라우저에 옮길 체험 지도가 있는지 (메뉴를 열 때 한 번 본다)
@@ -256,7 +258,22 @@ export function AccountPanel({ onDone }: { onDone: () => void }) {
       </div>
       {!demo && (
         <div className="mt-3 border-t border-line pt-2">
-          <MenuRow onClick={() => void ws.store.signOut()}>로그아웃</MenuRow>
+          {confirmOut ? (
+            <div role="alertdialog" aria-label="로그아웃 확인" className="rounded-md bg-hover p-2.5">
+              <p className="font-medium text-ink">정말 로그아웃할까요?</p>
+              <p className="mt-0.5 text-ink-2">다시 들어오려면 구글 로그인을 한 번 더 해야 해요. 쓴 글은 그대로 남아 있어요.</p>
+              <div className="mt-2 flex gap-1.5">
+                <button type="button" onClick={() => void ws.store.signOut()} className="rounded-md bg-danger px-2.5 py-1.5 font-medium text-on-accent">
+                  로그아웃
+                </button>
+                <button type="button" autoFocus onClick={() => setConfirmOut(false)} className="rounded-md border border-line px-2.5 py-1.5 text-ink hover:bg-raised">
+                  그만두기
+                </button>
+              </div>
+            </div>
+          ) : (
+            <MenuRow onClick={() => setConfirmOut(true)}>로그아웃</MenuRow>
+          )}
         </div>
       )}
       {carry && <CarryDialog onClose={() => { setCarry(false); onDone() }} />}
