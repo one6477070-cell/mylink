@@ -26,6 +26,12 @@ service cloud.firestore {
       return resource.data.createdBy.uid == request.auth.uid;
     }
 
+    // 운영진인지: 콘솔에서 spaces/{spaceId} 문서의 admins(배열)에 uid를 넣는다
+    function isAdmin(spaceId) {
+      return isMember(spaceId)
+        && request.auth.uid in get(/databases/$(database)/documents/spaces/$(spaceId)).data.get('admins', []);
+    }
+
     match /spaces/{spaceId} {
       allow read: if isMember(spaceId);
       allow write: if false;
@@ -42,7 +48,13 @@ service cloud.firestore {
           && request.auth.uid == uid
           && request.resource.data.code
              == get(/databases/$(database)/documents/spaces/$(spaceId)/secrets/join).data.code;
-        allow update, delete: if false;
+        // 스터디에서 쓸 이름은 본인만 바꾼다
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 20;
+        // 멤버 빼기는 운영진만 (나 자신은 못 뺀다)
+        allow delete: if isAdmin(spaceId) && request.auth.uid != uid;
       }
 
       // 조각: 멤버만 읽고 쓴다
@@ -154,12 +166,22 @@ service cloud.firestore {
         allow delete: if false;
       }
 
-      // 스터디 매뉴얼 (pages/manual): 누구나 고치고, 고친 사람은 나로 남아야 한다
+      // 스터디 매뉴얼 (pages/manual): 누구나 고치고, 고친 사람은 나로 남아야 한다.
+      // 운영진이 잠그면(locked) 운영진만 고치고, 잠금은 운영진만 바꾼다
+      function manualEdit() {
+        return request.resource.data.updatedBy.uid == request.auth.uid
+          && request.resource.data.body is string && request.resource.data.body.size() <= 5000;
+      }
+      function lockedBefore() {
+        return resource != null && resource.data.get('locked', false) == true;
+      }
       match /pages/{pageId} {
         allow read: if isMember(spaceId);
-        allow create, update: if isMember(spaceId) && pageId == 'manual'
-          && request.resource.data.updatedBy.uid == request.auth.uid
-          && request.resource.data.body is string && request.resource.data.body.size() <= 5000;
+        allow create, update: if isMember(spaceId) && pageId == 'manual' && (
+          (isAdmin(spaceId) && (manualEdit()
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['locked'])))
+          || (manualEdit() && !lockedBefore() && request.resource.data.get('locked', false) == false)
+        );
         allow delete: if false;
 
         match /revisions/{revisionId} {
@@ -168,6 +190,18 @@ service cloud.firestore {
             && request.resource.data.body is string && request.resource.data.body.size() <= 5000;
           allow update, delete: if false;
         }
+      }
+
+      // 한 줄 답글: 이야기거리 카드와 피드백에. 고치지 않고, 쓴 사람만 지운다
+      match /replies/{replyId} {
+        allow read: if isMember(spaceId);
+        allow create: if isMember(spaceId) && writtenByMe()
+          && request.resource.data.target in ['post', 'feedback']
+          && request.resource.data.targetId is string
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 200;
+        allow update: if false;
+        allow delete: if isMember(spaceId) && ownedByMe();
       }
 
       // 휴지통: 지운 사람만 보고, 되돌리거나 영구히 지운다
