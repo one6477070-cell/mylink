@@ -69,7 +69,20 @@ function useNarrow(): boolean {
  * 공유형 옵시디언 화면: 리본 | 왼쪽 사이드바 | 탭과 본문 | 오른쪽 사이드바, 맨 아래 상태 줄.
  * 사이드바는 여닫고 끌어서 너비를 바꾼다 (이 브라우저에만 기억).
  */
-export function Workspace({ store, user, data, notice }: { store: MapStore; user: Person; data: MapData; notice?: string }) {
+export function Workspace({
+  store,
+  user,
+  data,
+  notice,
+  onLoadAll,
+}: {
+  store: MapStore
+  user: Person
+  data: MapData
+  notice?: string
+  /** 최근 것만 받은 일지·피드백을 전부 불러오기 (이미 전부면 없음) */
+  onLoadAll?: () => void
+}) {
   const model = useMemo(() => buildModel(data), [data])
   const [prefs, setPrefs] = usePrefs()
   const narrow = useNarrow()
@@ -272,6 +285,7 @@ export function Workspace({ store, user, data, notice }: { store: MapStore; user
       open({ kind: 'feedback', uid: null })
     },
     feedbackPreset,
+    loadAll: onLoadAll ?? null,
   }
 
   // 사이드바가 따라가는 노트: 열린 노트 탭, 그래프에서는 고른 노트

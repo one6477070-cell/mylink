@@ -14,7 +14,10 @@ import {
   getDoc,
   getDocs,
   getFirestore,
+  initializeFirestore,
   limit,
+  persistentLocalCache,
+  persistentMultipleTabManager,
   onSnapshot,
   orderBy,
   query,
@@ -25,16 +28,18 @@ import {
   where,
   writeBatch,
   type DocumentData,
+  type Firestore,
+  type Query,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore'
 import { BODY_MAX, THOUGHT_MAX, cleanKeyword, keywordId, keywordKey, linkId, orderPair } from '../keyword'
 import { RELATIONS, toRelation } from '../relations'
 import { journalId } from '../dates'
 import { cleanEvent } from '../events'
-import { cleanFeedback, cleanPost, cleanProfile, toPostKind } from '../entries'
+import { cleanFeedback, cleanName, cleanPost, cleanProfile, cleanReply, toPostKind } from '../entries'
 import { displayThought } from '../keyword'
-import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, MapData, Person, Post, Profile, Revision, RevisionTarget, TrashItem, TrashKind } from '../types'
-import { EditConflict, type MapStore } from './types'
+import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, MapData, Person, Post, Profile, Reply, Revision, RevisionTarget, TrashItem, TrashKind } from '../types'
+import { EditConflict, keepRevision, type MapStore } from './types'
 
 /*
  * Firestore 구조 (firestore.rules와 함께 바꾼다)
@@ -55,6 +60,9 @@ import { EditConflict, type MapStore } from './types'
  *   fragments/{id}/revisions/{rid}, pages/manual/revisions/{rid}
  *                     수정 이력: 덮어쓰기 전 본문 { body, by, at, savedBy }. 지우거나 고칠 수 없다
  *   trash/{id}        휴지통 { kind, label, targetId, data, links, deletedBy, deletedAt }. 지운 사람만 보고 되돌린다
+ *   replies/{id}      한 줄 답글 { target: 'post'|'feedback', targetId, body, createdBy, createdAt }. 쓴 사람만 지운다
+ *   spaces/{spaceId}.admins  운영진 uid 목록 (콘솔에서 넣는다). 멤버 빼기, 매뉴얼 잠그기(pages/manual.locked)
+ *   members/{uid}.name       본인만 바꾼다 (스터디에서 쓸 이름)
  */
 
 const toMs = (v: unknown) =>
@@ -145,6 +153,27 @@ function toProfile(d: QueryDocumentSnapshot<DocumentData>): Profile {
   }
 }
 
+function toReply(d: QueryDocumentSnapshot<DocumentData>): Reply {
+  const v = d.data({ serverTimestamps: 'estimate' })
+  return {
+    id: d.id,
+    target: v.target === 'feedback' ? 'feedback' : 'post',
+    targetId: String(v.targetId ?? ''),
+    body: String(v.body ?? ''),
+    createdBy: v.createdBy ?? UNKNOWN,
+    createdAt: toMs(v.createdAt),
+  }
+}
+
+/** 연습실 인터넷이 끊겨도 쓰도록 브라우저에 저장해 둔다 (여러 탭 함께). 안 되는 브라우저면 그냥 쓴다 */
+function openDb(app: ReturnType<typeof initializeApp>): Firestore {
+  try {
+    return initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) })
+  } catch {
+    return getFirestore(app)
+  }
+}
+
 function toLink(d: QueryDocumentSnapshot<DocumentData>): Link {
   const v = d.data({ serverTimestamps: 'estimate' })
   return {
@@ -163,7 +192,7 @@ function toLink(d: QueryDocumentSnapshot<DocumentData>): Link {
 export function createFirebaseStore(options: FirebaseOptions, spaceId: string): MapStore {
   const app = getApps()[0] ?? initializeApp(options)
   const auth = getAuth(app)
-  const db = getFirestore(app)
+  const db = openDb(app)
 
   const fragmentsCol = collection(db, 'spaces', spaceId, 'fragments')
   const linksCol = collection(db, 'spaces', spaceId, 'links')
@@ -177,6 +206,8 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
   const memberRef = (uid: string) => doc(db, 'spaces', spaceId, 'members', uid)
 
   const trashCol = collection(db, 'spaces', spaceId, 'trash')
+  const repliesCol = collection(db, 'spaces', spaceId, 'replies')
+  const spaceRef = doc(db, 'spaces', spaceId)
   const revisionsCol = (t: RevisionTarget) =>
     t.kind === 'note' ? collection(fragmentsCol, t.id, 'revisions') : collection(manualRef, 'revisions')
 
@@ -234,20 +265,21 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
       })
     },
 
-    watchMap(cb, onError) {
+    watchMap(cb, onError, opts) {
       // 모든 묶음을 한 번씩 받은 뒤부터 화면에 넘긴다
-      const parts: Partial<MapData> = {}
-      const keys: (keyof MapData)[] = ['fragments', 'links', 'events', 'journals', 'feedback', 'posts', 'profiles', 'manual', 'members']
+      const since = opts?.since ?? null
+      const parts: Partial<MapData> = { since }
+      const keys: (keyof MapData)[] = ['fragments', 'links', 'events', 'journals', 'feedback', 'posts', 'profiles', 'manual', 'members', 'replies', 'admins']
       const push = () => {
-        if (keys.every((k) => k in parts)) cb(parts as MapData)
+        if (keys.every((k) => k in parts)) cb({ ...parts } as MapData)
       }
       const watch = <K extends keyof MapData>(
         key: K,
-        col: ReturnType<typeof collection>,
+        src: Query<DocumentData>,
         map: (d: QueryDocumentSnapshot<DocumentData>) => MapData[K] extends (infer T)[] ? T : never,
       ) =>
         onSnapshot(
-          col,
+          src,
           (s) => {
             const list = s.docs.map(map)
             ;(parts as Record<string, unknown>)[key] = list
@@ -257,29 +289,66 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
           },
           onError,
         )
+      // 일지·피드백은 쌓이는 기록이라 since부터만 받는다 (date 하나로 거르니 색인이 따로 필요 없다)
+      const recent = (col: ReturnType<typeof collection>) => (since ? query(col, where('date', '>=', since)) : col)
       const stops = [
         watch('fragments', fragmentsCol, toFragment),
         watch('links', linksCol, toLink),
         watch('events', eventsCol, toEvent),
-        watch('journals', journalsCol, toJournal),
-        watch('feedback', feedbackCol, toFeedback),
+        watch('journals', recent(journalsCol), toJournal),
+        watch('feedback', recent(feedbackCol), toFeedback),
         watch('posts', postsCol, toPost),
         watch('profiles', profilesCol, toProfile),
+        watch('replies', repliesCol, toReply),
         watch('members', membersCol, (d) => ({ uid: d.id, name: String(d.data().name ?? '이름 없음') })),
         onSnapshot(
           manualRef,
           (d) => {
             const v = d.data({ serverTimestamps: 'estimate' })
             const manual: Manual | null = v
-              ? { body: String(v.body ?? ''), updatedBy: v.updatedBy ?? null, updatedAt: toMs(v.updatedAt) }
+              ? { body: String(v.body ?? ''), updatedBy: v.updatedBy ?? null, updatedAt: toMs(v.updatedAt), locked: v.locked === true }
               : null
             parts.manual = manual
             push()
           },
           onError,
         ),
+        onSnapshot(
+          spaceRef,
+          (d) => {
+            const admins = d.data()?.admins
+            parts.admins = Array.isArray(admins) ? admins.map(String) : []
+            push()
+          },
+          onError,
+        ),
       ]
       return () => stops.forEach((stop) => stop())
+    },
+
+    async renameMe(user, raw) {
+      await updateDoc(memberRef(user.uid), { name: cleanName(raw) })
+    },
+
+    async addReply(user, target, targetId, raw) {
+      const ref = doc(repliesCol)
+      await setDoc(ref, { target, targetId, body: cleanReply(raw), createdBy: user, createdAt: serverTimestamp() })
+      return ref.id
+    },
+
+    async removeReply(_user, id) {
+      await deleteDoc(doc(repliesCol, id))
+    },
+
+    async removeMember(user, uid) {
+      if (uid === user.uid) throw new Error('나는 뺄 수 없어요.')
+      await deleteDoc(memberRef(uid))
+    },
+
+    async setManualLock(user, locked) {
+      const snap = await getDoc(manualRef)
+      if (snap.exists()) await updateDoc(manualRef, { locked })
+      else await setDoc(manualRef, { body: '', updatedBy: user, updatedAt: serverTimestamp(), locked })
     },
 
     async addKeyword(user, raw, opts) {
@@ -355,7 +424,7 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
         if (base !== undefined && at !== base && by && by.uid !== user.uid) throw new EditConflict(by, at)
         const old = String(v.body ?? '')
         if (old === body) return
-        if (old.trim()) {
+        if (old.trim() && keepRevision(by, at, user)) {
           tx.set(doc(collection(ref, 'revisions')), { body: old, by: by ?? v.createdBy ?? UNKNOWN, at, savedBy: user })
         }
         tx.update(ref, { body, updatedBy: user, updatedAt: serverTimestamp() })
@@ -452,9 +521,9 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
           if (base !== undefined && at !== base && by && by.uid !== user.uid) throw new EditConflict(by, at)
           const old = String(v.body ?? '')
           if (old === body) return
-          if (old.trim() && by) tx.set(doc(collection(manualRef, 'revisions')), { body: old, by, at, savedBy: user })
+          if (old.trim() && by && keepRevision(by, at, user)) tx.set(doc(collection(manualRef, 'revisions')), { body: old, by, at, savedBy: user })
         }
-        tx.set(manualRef, { body, updatedBy: user, updatedAt: serverTimestamp() })
+        tx.set(manualRef, { body, updatedBy: user, updatedAt: serverTimestamp(), locked: v?.locked === true })
       })
     },
 

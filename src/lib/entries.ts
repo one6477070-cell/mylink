@@ -65,3 +65,20 @@ export const MANUAL_TEMPLATE = [
   '- 받은 피드백은 피드백 보관함에 남겨요.',
   '- 같이 이야기할 거리는 이야기거리 판에 올려요.',
 ].join('\n')
+
+/** 한 줄 답글 길이 */
+export const REPLY_MAX = 200
+/** 스터디 이름 길이 */
+export const NAME_MAX = 20
+
+export function cleanReply(body: string): string {
+  const v = body.replace(/\s+/g, ' ').trim().slice(0, REPLY_MAX)
+  if (!v) throw new Error('답글을 적어 주세요.')
+  return v
+}
+
+export function cleanName(name: string): string {
+  const v = name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX)
+  if (!v) throw new Error('이름을 적어 주세요.')
+  return v
+}

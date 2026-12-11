@@ -1,13 +1,17 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { addDays, todayKey } from '@/lib/dates'
 import { describeError } from '@/lib/misc'
 import { getStore } from '@/lib/store'
 import type { MapStore } from '@/lib/store/types'
 import type { MapData, Person } from '@/lib/types'
 import { FullscreenMessage, JoinGate, SignInGate } from './gates'
 import { Workspace } from '@/components/workspace/workspace'
+
+/** 일지·피드백은 처음에 이만큼만 받는다 (쌓일수록 느려지지 않고, 무료 읽기 한도를 아끼게) */
+export const RECENT_DAYS = 120
 
 /**
  * 지도에 들어가는 순서: 저장소 준비 → 로그인 → 멤버 확인(초대 코드) → 지도 받기.
@@ -19,6 +23,8 @@ export default function MapScreen({ demo }: { demo: boolean }) {
   const [membership, setMembership] = useState<{ uid: string; ok: boolean } | null>(null)
   const [map, setMap] = useState<{ uid: string; data: MapData } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // 더 오래된 일지·피드백까지 불러왔는지 (이 화면에서만)
+  const [historyAll, setHistoryAll] = useState(false)
 
   useEffect(() => {
     let alive = true
@@ -54,11 +60,17 @@ export default function MapScreen({ demo }: { demo: boolean }) {
 
   useEffect(() => {
     if (!store || !uid || !isMember) return
+    const since = historyAll ? null : addDays(todayKey(), -RECENT_DAYS)
     return store.watchMap(
       (data) => setMap({ uid, data }),
       (e) => setError(describeError(e)),
+      { since },
     )
-  }, [store, uid, isMember])
+  }, [store, uid, isMember, historyAll])
+
+  // 스터디에서 쓰는 이름: 멤버 문서의 이름이 있으면 그것 (구글 이름은 처음 값일 뿐)
+  const memberName = map?.data.members.find((m) => m.uid === uid)?.name
+  const me = useMemo(() => (user ? { uid: user.uid, name: memberName ?? user.name } : null), [user, memberName])
 
   if (error) {
     return (
@@ -86,5 +98,13 @@ export default function MapScreen({ demo }: { demo: boolean }) {
       ? '아직 Firebase를 연결하지 않아서 체험 모드로 열렸어요. 이 브라우저에만 저장되고, 다른 사람은 볼 수 없어요.'
       : undefined
 
-  return <Workspace store={store} user={user} data={map.data} notice={notice} />
+  return (
+    <Workspace
+      store={store}
+      user={me ?? user}
+      data={map.data}
+      notice={notice}
+      onLoadAll={historyAll ? undefined : () => setHistoryAll(true)}
+    />
+  )
 }

@@ -74,6 +74,8 @@ export type Workspace = {
   /** 피드백 보관함을 열고 입력을 미리 채운다 */
   composeFeedback: (preset: FeedbackPreset) => void
   feedbackPreset: FeedbackPreset | null
+  /** 일지·피드백을 최근 것만 받았을 때: 전부 불러오기 */
+  loadAll: (() => void) | null
 }
 
 export const WorkspaceContext = createContext<Workspace | null>(null)

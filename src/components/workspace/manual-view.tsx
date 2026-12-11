@@ -11,6 +11,7 @@ import { useWs } from './context'
 import { LinkEditor } from './link-editor'
 import { Markdown } from './markdown'
 import { RevisionsButton } from './revisions'
+import { saveStateText, useAutosave } from './autosave'
 
 /** 스터디 매뉴얼: 스터디에 한 편. 누구나 고치고, 마지막으로 고친 사람이 남는다 */
 export function ManualView() {
@@ -27,9 +28,15 @@ export function ManualView() {
     setBase(manual?.updatedAt)
     setEditing(true)
   }
+  // 쓰는 대로 저장한다. 남이 그사이 고쳤으면(충돌 안내 중) 저절로 덮어쓰지 않고 멈춘다
+  const auto = useAutosave({
+    value: draft,
+    saved: manual?.body ?? '',
+    active: editing && !conflict,
+    save: (v) => ws.run(() => ws.store.saveManual(ws.user, v, conflict ? manual?.updatedAt : base)),
+  })
   const save = async () => {
-    const ok = await ws.run(() => ws.store.saveManual(ws.user, draft, conflict ? manual?.updatedAt : base), '매뉴얼을 고쳤어요')
-    if (ok) setEditing(false)
+    if (await auto.flush()) setEditing(false)
   }
 
   return (
@@ -45,7 +52,7 @@ export function ManualView() {
             <RevisionsButton target={{ kind: 'manual' }} stamp={manual.updatedAt} onRestore={(body) => ws.store.saveManual(ws.user, body)} />
           )}
           {editing && (
-            <Button variant="ghost" onClick={() => setEditing(false)}>
+            <Button variant="ghost" onClick={() => void save()}>
               <BookOpen /> 읽기
             </Button>
           )}
@@ -84,19 +91,16 @@ export function ManualView() {
                 value={draft}
                 onChange={setDraft}
                 onSave={() => void save()}
-                onCancel={() => setEditing(false)}
+                onCancel={() => void save()}
                 maxLength={BODY_MAX}
                 label="스터디 매뉴얼"
                 placeholder="규칙, 진행 순서, 역할, 피드백 주는 법을 적어요."
               />
               <div className="sticky bottom-3 mt-3 flex items-center gap-2 rounded-lg border border-line bg-raised/95 p-2 shadow-sm backdrop-blur">
                 <Button size="sm" onClick={() => void save()}>
-                  저장
+                  저장하고 읽기
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                  그만두기
-                </Button>
-                <span className="ml-auto pr-1 text-xs text-ink-3">⌘S 저장</span>
+                <span role="status" className="text-xs text-ink-2">{conflict ? '그사이 다른 사람이 고쳐서 자동 저장을 멈췄어요' : saveStateText(auto.state, auto.dirty)}</span>
               </div>
             </>
           ) : manual?.body.trim() ? (

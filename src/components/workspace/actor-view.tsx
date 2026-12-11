@@ -11,6 +11,7 @@ import { ViewHeader, shortDay } from './bits'
 import { useWs } from './context'
 import { LinkEditor } from './link-editor'
 import { Markdown } from './markdown'
+import { saveStateText, useAutosave } from './autosave'
 
 const SHOW = 5
 
@@ -45,9 +46,15 @@ export function ActorView({ uid }: { uid: string }) {
     setDraft(profile?.body ?? '')
     setEditing(true)
   }
+  // 쓰는 대로 저장한다
+  const auto = useAutosave({
+    value: draft,
+    saved: profile?.body ?? '',
+    active: editing && mine,
+    save: (v) => ws.run(() => ws.store.saveProfile(ws.user, v)),
+  })
   const save = async () => {
-    const ok = await ws.run(() => ws.store.saveProfile(ws.user, draft), '배우 페이지를 저장했어요')
-    if (ok) setEditing(false)
+    if (await auto.flush()) setEditing(false)
   }
 
   return (
@@ -80,7 +87,7 @@ export function ActorView({ uid }: { uid: string }) {
               </Button>
             )}
             {mine && editing && (
-              <Button variant="ghost" onClick={() => setEditing(false)}>
+              <Button variant="ghost" onClick={() => void save()}>
                 <BookOpen /> 읽기
               </Button>
             )}
@@ -94,19 +101,16 @@ export function ActorView({ uid }: { uid: string }) {
                 value={draft}
                 onChange={setDraft}
                 onSave={() => void save()}
-                onCancel={() => setEditing(false)}
+                onCancel={() => void save()}
                 maxLength={BODY_MAX}
                 label="내 배우 페이지"
                 placeholder="형식 없이 자유롭게: 어떤 배우인지, 요즘 붙잡고 있는 것, 해 온 작업…"
               />
               <div className="sticky bottom-3 mt-3 flex items-center gap-2 rounded-lg border border-line bg-raised/95 p-2 shadow-sm backdrop-blur">
                 <Button size="sm" onClick={() => void save()}>
-                  저장
+                  저장하고 읽기
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                  그만두기
-                </Button>
-                <span className="ml-auto pr-1 text-xs text-ink-3">⌘S 저장</span>
+                <span role="status" className="text-xs text-ink-2">{saveStateText(auto.state, auto.dirty)}</span>
               </div>
             </>
           ) : profile?.body.trim() ? (

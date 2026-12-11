@@ -11,6 +11,7 @@ import { useWs, whoDid } from './context'
 import { LinkEditor } from './link-editor'
 import { Markdown } from './markdown'
 import { RevisionsButton } from './revisions'
+import { saveStateText, useAutosave } from './autosave'
 
 /** 노트 탭: 제목, 속성, 본문(읽기 ↔ 편집) */
 export function NoteView({ id }: { id: string }) {
@@ -48,14 +49,17 @@ function NoteBody({ f }: { f: Fragment }) {
     setBase(f.updatedAt)
     setEditing(true)
   }
-  const save = async () => {
-    if (draft === f.body) {
-      setEditing(false)
-      return
-    }
+  // 쓰는 대로 저장한다. 남이 그사이 고쳤으면(충돌 안내 중) 저절로 덮어쓰지 않고 멈춘다
+  const auto = useAutosave({
+    value: draft,
+    saved: f.body,
+    active: editing && !conflict,
     // 그사이 남이 고친 걸 알고(안내가 보이는 채로) 저장하면 덮어쓰기, 아니면 처음 본 판 기준으로 확인
-    const ok = await ws.run(() => ws.store.updateBody(ws.user, f.id, draft, conflict ? f.updatedAt : base), '고쳤어요')
-    if (ok) setEditing(false)
+    save: (v) => ws.run(() => ws.store.updateBody(ws.user, f.id, v, conflict ? f.updatedAt : base)),
+  })
+  /** 저장하고 읽기로 */
+  const save = async () => {
+    if (await auto.flush()) setEditing(false)
   }
 
   return (
@@ -77,7 +81,7 @@ function NoteBody({ f }: { f: Fragment }) {
           )}
           {isNote &&
             (editing ? (
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              <Button size="sm" variant="ghost" onClick={() => void save()}>
                 <BookOpen /> 읽기
               </Button>
             ) : (
@@ -159,19 +163,17 @@ function NoteBody({ f }: { f: Fragment }) {
                 value={draft}
                 onChange={setDraft}
                 onSave={() => void save()}
-                onCancel={() => setEditing(false)}
+                onCancel={() => void save()}
                 maxLength={BODY_MAX}
                 label={`${f.text} 본문`}
                 placeholder={'이 개념을 내 말로 정리해 보세요.\n\n## 핵심\n- 다른 개념은 [[정서 기억]]처럼 쓰면 링크가 돼요\n- #태그 로 묶을 수 있어요'}
               />
               <div className="sticky bottom-3 mt-3 flex items-center gap-2 rounded-lg border border-line bg-raised/95 p-2 shadow-sm backdrop-blur">
                 <Button size="sm" onClick={() => void save()}>
-                  저장
+                  저장하고 읽기
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                  그만두기
-                </Button>
-                <span className="ml-auto pr-1 text-xs text-ink-3">[[ 로 링크 · ⌘S 저장 · 스터디원 누구나 고칠 수 있어요</span>
+                <span role="status" className="text-xs text-ink-2">{conflict ? '그사이 다른 사람이 고쳐서 자동 저장을 멈췄어요' : saveStateText(auto.state, auto.dirty)}</span>
+                <span className="ml-auto pr-1 text-xs text-ink-3 max-sm:hidden">[[ 로 링크 · 스터디원 누구나 고칠 수 있어요</span>
               </div>
             </>
           ) : f.body ? (

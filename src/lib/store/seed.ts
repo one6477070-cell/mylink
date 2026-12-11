@@ -1,7 +1,7 @@
 import { keywordId, keywordKey, linkId, orderPair } from '../keyword'
 import { RELATIONS } from '../relations'
 import { addDays, dateKey, journalId } from '../dates'
-import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, Person, Post, Profile, Relation, Revision, TrashItem } from '../types'
+import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, Person, Post, Profile, Relation, Reply, Revision, TrashItem } from '../types'
 
 /** 체험 모드에서 '나' */
 export const DEMO_USER: Person = { uid: 'demo-me', name: '나' }
@@ -22,6 +22,9 @@ export type DemoState = {
   /** 수정 이력: 'note:id' 또는 'manual' → 새것부터 */
   revisions: Record<string, Revision[]>
   trash: Record<string, TrashItem>
+  replies: Record<string, Reply>
+  /** 체험 모드에서 내가 정한 이름 (없으면 '나') */
+  myName: string | null
 }
 
 /**
@@ -232,7 +235,13 @@ export function createSeed(now = Date.now()): DemoState {
     ].join('\n'),
     updatedBy: HANEUL,
     updatedAt: now - 48 * hour,
+    locked: false,
   }
 
-  return { fragments, links, events, journals, feedback, posts, profiles, manual, revisions: {}, trash: {} }
+  const replies: Record<string, Reply> = {
+    'y:seed-1': { id: 'y:seed-1', target: 'post', targetId: 'p:seed-1', body: '저도 같은 데서 걸렸어요. 다음 시간에 같이 해 봐요.', createdBy: DOYUN, createdAt: now - 20 * hour },
+    'y:seed-2': { id: 'y:seed-2', target: 'feedback', targetId: 'f:seed-3', body: '고마워요. 숨 자리부터 표시해 볼게요.', createdBy: HANEUL, createdAt: now - 18 * hour },
+  }
+
+  return { fragments, links, events, journals, feedback, posts, profiles, manual, revisions: {}, trash: {}, replies, myName: null }
 }

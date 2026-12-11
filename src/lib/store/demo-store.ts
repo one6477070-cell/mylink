@@ -2,11 +2,11 @@ import { BODY_MAX, THOUGHT_MAX, cleanKeyword, displayThought, keywordId, keyword
 import { RELATIONS } from '../relations'
 import { journalId } from '../dates'
 import { cleanEvent } from '../events'
-import { cleanFeedback, cleanPost, cleanProfile } from '../entries'
+import { cleanFeedback, cleanName, cleanPost, cleanProfile, cleanReply } from '../entries'
 import { newId } from '../misc'
-import type { CalEvent, Feedback, Fragment, Journal, Link, MapData, Person, Post, Revision, RevisionTarget, TrashItem, TrashKind } from '../types'
+import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, MapData, Person, Post, Reply, Revision, RevisionTarget, TrashItem, TrashKind } from '../types'
 import { DEMO_USER, createSeed, type DemoState } from './seed'
-import { EditConflict, type MapStore } from './types'
+import { EditConflict, keepRevision, type MapStore } from './types'
 
 // v3: 연기론 스터디 예시 + 노트 본문·관계 종류 + 캘린더·일지
 export const DEMO_STORAGE_KEY = 'yeongyeol-jido:demo:v3'
@@ -26,9 +26,11 @@ export function load(): DemoState | null {
       feedback: v.feedback ?? {},
       posts: v.posts ?? {},
       profiles: v.profiles ?? {},
-      manual: v.manual ?? null,
+      manual: v.manual ? { ...v.manual, locked: v.manual.locked ?? false } : null,
       revisions: v.revisions ?? {},
       trash: v.trash ?? {},
+      replies: v.replies ?? {},
+      myName: v.myName ?? null,
     }
   } catch {
     return null
@@ -39,6 +41,8 @@ export function load(): DemoState | null {
 export function createDemoStore(): MapStore {
   let state: DemoState = load() ?? createSeed()
   const listeners = new Set<(data: MapData) => void>()
+  const me = (): Person => ({ uid: DEMO_USER.uid, name: state.myName ?? DEMO_USER.name })
+  const userListeners = new Set<(user: Person) => void>()
 
   const snapshot = (): MapData => ({
     fragments: Object.values(state.fragments),
@@ -49,7 +53,11 @@ export function createDemoStore(): MapStore {
     posts: Object.values(state.posts),
     profiles: Object.values(state.profiles),
     manual: state.manual,
-    members: [],
+    members: [me()],
+    replies: Object.values(state.replies),
+    // 체험 모드에서는 내가 운영진
+    admins: [DEMO_USER.uid],
+    since: null,
   })
   const emit = () => {
     const data = snapshot()
@@ -89,8 +97,41 @@ export function createDemoStore(): MapStore {
     mode: 'demo',
 
     watchUser(cb) {
-      cb(DEMO_USER)
-      return () => {}
+      userListeners.add(cb)
+      cb(me())
+      return () => {
+        userListeners.delete(cb)
+      }
+    },
+
+    async renameMe(_user, raw) {
+      commit({ ...state, myName: cleanName(raw) })
+      userListeners.forEach((l) => l(me()))
+    },
+
+    async addReply(user, target, targetId, raw) {
+      const id = newId('y:')
+      const reply: Reply = { id, target, targetId, body: cleanReply(raw), createdBy: user, createdAt: Date.now() }
+      commit({ ...state, replies: { ...state.replies, [id]: reply } })
+      return id
+    },
+
+    async removeReply(user, id) {
+      const r = state.replies[id]
+      if (!r) return
+      if (r.createdBy.uid !== user.uid) throw new Error('내가 쓴 답글만 지울 수 있어요.')
+      const replies = { ...state.replies }
+      delete replies[id]
+      commit({ ...state, replies })
+    },
+
+    async removeMember() {
+      throw new Error('체험 모드에는 다른 멤버가 없어요.')
+    },
+
+    async setManualLock(_user, locked) {
+      const manual: Manual = state.manual ? { ...state.manual, locked } : { body: '', updatedBy: null, updatedAt: Date.now(), locked }
+      commit({ ...state, manual })
     },
     async signIn() {},
     async signOut() {},
@@ -178,7 +219,7 @@ export function createDemoStore(): MapStore {
       }
       const body = raw.slice(0, BODY_MAX)
       if (body === f.body) return
-      const revisions = f.body.trim()
+      const revisions = f.body.trim() && keepRevision(f.updatedBy ?? f.createdBy, f.updatedAt, user)
         ? withRevision(`note:${id}`, { body: f.body, by: f.updatedBy ?? f.createdBy, at: f.updatedAt })
         : state.revisions
       const updated = { ...f, body, updatedBy: user, updatedAt: Date.now() }
@@ -317,8 +358,8 @@ export function createDemoStore(): MapStore {
       }
       const body = raw.slice(0, BODY_MAX)
       if (old && body === old.body) return
-      const revisions = old?.body.trim() && old.updatedBy ? withRevision('manual', { body: old.body, by: old.updatedBy, at: old.updatedAt }) : state.revisions
-      commit({ ...state, manual: { body, updatedBy: user, updatedAt: Date.now() }, revisions })
+      const revisions = old?.body.trim() && old.updatedBy && keepRevision(old.updatedBy, old.updatedAt, user) ? withRevision('manual', { body: old.body, by: old.updatedBy, at: old.updatedAt }) : state.revisions
+      commit({ ...state, manual: { body, updatedBy: user, updatedAt: Date.now(), locked: old?.locked ?? false }, revisions })
     },
 
     async listRevisions(target) {
@@ -360,11 +401,11 @@ export function createDemoStore(): MapStore {
     },
 
     resetDemo() {
-      commit(createSeed())
+      commit({ ...createSeed(), myName: state.myName })
     },
 
     clearDemo() {
-      commit({ fragments: {}, links: {}, events: {}, journals: {}, feedback: {}, posts: {}, profiles: {}, manual: null, revisions: {}, trash: {} })
+      commit({ fragments: {}, links: {}, events: {}, journals: {}, feedback: {}, posts: {}, profiles: {}, manual: null, revisions: {}, trash: {}, replies: {}, myName: state.myName })
     },
   }
 }

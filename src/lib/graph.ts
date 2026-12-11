@@ -1,6 +1,6 @@
-import { PERSON_COLORS } from './colors'
+import { personColor } from './colors'
 import { displayThought, findTags, findWikiLinks, keywordId } from './keyword'
-import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, MapData, Person, Post, Profile } from './types'
+import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, MapData, Person, Post, Profile, Reply } from './types'
 
 /** 목록이나 안내 문구에 쓸 짧은 이름 */
 export function fragmentLabel(f: Fragment, max = 40): string {
@@ -47,9 +47,45 @@ export type MapModel = {
   postById: Map<string, Post>
   profileOf: Map<string, Profile>
   manual: Manual | null
+  /** 'post:id' 또는 'feedback:id' → 한 줄 답글 (오래된 것부터) */
+  repliesOf: Map<string, Reply[]>
+  replies: Reply[]
+  /** 팀 멤버 (팀 모드) */
+  members: Person[]
+  isAdmin: (uid: string) => boolean
+  /** 일지·피드백을 이 날짜부터만 받았으면 그 날짜 */
+  since: string | null
 }
 
-export function buildModel(data: MapData): MapModel {
+/**
+ * 기록에 적힌 이름을 멤버가 지금 쓰는 이름으로 맞춘다.
+ * 이름을 바꾸면 예전 기록에도 새 이름으로 보이게 (기록 자체는 고치지 않는다)
+ */
+function applyNames(data: MapData): MapData {
+  const names = new Map((data.members ?? []).map((m) => [m.uid, m.name]))
+  if (names.size === 0) return data
+  const p = <T extends Person | null>(x: T): T => (x && names.has(x.uid) && names.get(x.uid) !== x.name ? ({ ...x, name: names.get(x.uid) } as T) : x)
+  return {
+    ...data,
+    fragments: data.fragments.map((f) => ({
+      ...f,
+      createdBy: p(f.createdBy),
+      updatedBy: p(f.updatedBy),
+      throwers: Object.fromEntries(Object.entries(f.throwers).map(([uid, n]) => [uid, names.get(uid) ?? n])),
+    })),
+    links: data.links.map((l) => ({ ...l, createdBy: p(l.createdBy) })),
+    events: data.events.map((e) => ({ ...e, createdBy: p(e.createdBy) })),
+    journals: data.journals.map((j) => ({ ...j, createdBy: p(j.createdBy) })),
+    feedback: data.feedback.map((f) => ({ ...f, createdBy: p(f.createdBy), to: p(f.to) })),
+    posts: data.posts.map((x) => ({ ...x, createdBy: p(x.createdBy) })),
+    replies: (data.replies ?? []).map((r) => ({ ...r, createdBy: p(r.createdBy) })),
+    profiles: data.profiles.map((x) => ({ ...x, name: names.get(x.uid) ?? x.name })),
+    manual: data.manual ? { ...data.manual, updatedBy: p(data.manual.updatedBy) } : null,
+  }
+}
+
+export function buildModel(raw: MapData): MapModel {
+  const data = applyNames(raw)
   const fragments = [...data.fragments].sort((x, y) => x.createdAt - y.createdAt)
   const byId = new Map(fragments.map((f) => [f.id, f]))
   const links = data.links
@@ -129,11 +165,18 @@ export function buildModel(data: MapData): MapModel {
     touch(x.to, x.createdAt + 1)
   }
   for (const p of profiles) touch({ uid: p.uid, name: p.name }, p.updatedAt)
+  const replies = [...(data.replies ?? [])].sort((x, y) => x.createdAt - y.createdAt)
+  for (const r of replies) touch(r.createdBy, r.createdAt)
+  const repliesOf = new Map<string, Reply[]>()
+  for (const r of replies) {
+    const k = `${r.target}:${r.targetId}`
+    repliesOf.set(k, [...(repliesOf.get(k) ?? []), r])
+  }
   // 아직 아무것도 쓰지 않은 멤버도 맨 뒤에 둔다
   for (const m of data.members ?? []) touch(m, Number.MAX_SAFE_INTEGER)
   const people = [...first.values()]
     .sort((x, y) => x.firstAt - y.firstAt || x.uid.localeCompare(y.uid))
-    .map((p, i) => ({ ...p, color: PERSON_COLORS[i % PERSON_COLORS.length] }))
+    .map((p, i) => ({ ...p, color: personColor(i) }))
   const colors = new Map(people.map((p) => [p.uid, p.color]))
 
   return {
@@ -142,7 +185,7 @@ export function buildModel(data: MapData): MapModel {
     links,
     linksOf,
     people,
-    colorOf: (uid) => colors.get(uid) ?? PERSON_COLORS[0],
+    colorOf: (uid) => colors.get(uid) ?? personColor(0),
     isolated: fragments.filter((f) => (linksOf.get(f.id)?.length ?? 0) === 0 && !touched.has(f.id)),
     mentions,
     backlinks,
@@ -157,6 +200,11 @@ export function buildModel(data: MapData): MapModel {
     postById: new Map(posts.map((p) => [p.id, p])),
     profileOf: new Map(profiles.map((p) => [p.uid, p])),
     manual: data.manual ?? null,
+    repliesOf,
+    replies,
+    members: data.members ?? [],
+    isAdmin: (uid) => (data.admins ?? []).includes(uid),
+    since: data.since ?? null,
   }
 }
 

@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils'
 import { useWs } from './context'
 import { LinkEditor } from './link-editor'
 import { Markdown } from './markdown'
+import { saveStateText, useAutosave } from './autosave'
 
 const TEMPLATE = ['## 오늘 한 훈련', '- ', '', '## 알아챈 것', '- ', '', '## 다음에 해 볼 것', '- '].join('\n')
 
@@ -34,14 +35,29 @@ function JournalBody({ date, uid }: { date: string; uid: string }) {
   const today = todayKey()
   const received = ws.model.feedback.filter((f) => f.date === date && f.to.uid === uid)
 
+  const startEdit = () => {
+    setDraft(j?.body ?? TEMPLATE)
+    setEditing(true)
+  }
+  // 쓰는 대로 저장한다. 다 지운 글은 저절로 지우지 않고, '저장하고 읽기'를 눌렀을 때만 일지를 지운다
+  const auto = useAutosave({
+    value: draft,
+    saved: j?.body ?? TEMPLATE,
+    active: editing && mine,
+    save: (v) => {
+      const body = v.trim() === TEMPLATE.trim() ? '' : v
+      if (!body.trim()) return Promise.resolve(true)
+      return ws.run(() => ws.store.saveJournal(ws.user, date, body))
+    },
+  })
   const save = async () => {
     const body = draft.trim() === TEMPLATE.trim() ? '' : draft
-    if (!j && !body.trim()) {
-      setEditing(false)
+    if (!body.trim()) {
+      const ok = !j || (await ws.run(() => ws.store.saveJournal(ws.user, date, ''), '일지를 지웠어요'))
+      if (ok) setEditing(false)
       return
     }
-    const ok = await ws.run(() => ws.store.saveJournal(ws.user, date, body), body.trim() ? '일지를 저장했어요' : '일지를 지웠어요')
-    if (ok) setEditing(false)
+    if (await auto.flush()) setEditing(false)
   }
 
   return (
@@ -63,11 +79,11 @@ function JournalBody({ date, uid }: { date: string; uid: string }) {
           <span className="flex-1" />
           {mine && j && (
             editing ? (
-              <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
+              <Button size="sm" variant="ghost" onClick={() => void save()}>
                 <BookOpen /> 읽기
               </Button>
             ) : (
-              <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+              <Button size="sm" variant="ghost" onClick={() => startEdit()}>
                 <Pencil /> 고치기
               </Button>
             )
@@ -160,27 +176,25 @@ function JournalBody({ date, uid }: { date: string; uid: string }) {
                 value={draft}
                 onChange={setDraft}
                 onSave={() => void save()}
-                onCancel={() => setEditing(false)}
+                onCancel={() => void save()}
                 maxLength={BODY_MAX}
                 label={`${date} 훈련 일지`}
                 placeholder="오늘 훈련에서 한 것, 알아챈 것을 적어 보세요. [[개념]]을 적으면 그 노트와 이어져요."
               />
               <div className="sticky bottom-3 mt-3 flex items-center gap-2 rounded-lg border border-line bg-raised/95 p-2 shadow-sm backdrop-blur">
                 <Button size="sm" onClick={() => void save()}>
-                  저장
+                  저장하고 읽기
                 </Button>
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)}>
-                  그만두기
-                </Button>
-                <span className="ml-auto pr-1 text-xs text-ink-3">[[ 로 개념 링크 · ⌘S 저장 · 다 지우고 저장하면 일지가 지워져요</span>
+                <span role="status" className="text-xs text-ink-2">{saveStateText(auto.state, auto.dirty)}</span>
+                <span className="ml-auto pr-1 text-xs text-ink-3 max-sm:hidden">[[ 로 개념 링크 · 다 지우고 ‘저장하고 읽기’를 누르면 일지가 지워져요</span>
               </div>
             </>
           ) : j ? (
-            <div onDoubleClick={() => mine && setEditing(true)}>
+            <div onDoubleClick={() => mine && startEdit()}>
               <Markdown text={j.body} exists={(x) => ws.model.byId.has(x)} onLink={(t) => ws.openTitle(t)} />
             </div>
           ) : mine ? (
-            <button type="button" onClick={() => setEditing(true)} className="w-full rounded-lg border border-dashed border-line-strong px-4 py-6 text-left text-sm text-ink-2 hover:bg-hover">
+            <button type="button" onClick={() => startEdit()} className="w-full rounded-lg border border-dashed border-line-strong px-4 py-6 text-left text-sm text-ink-2 hover:bg-hover">
               이날 일지가 아직 없어요. 눌러서 써 보세요.
             </button>
           ) : (

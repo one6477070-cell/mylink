@@ -142,6 +142,21 @@ export type Manual = {
   body: string
   updatedBy: Person | null
   updatedAt: number
+  /** 운영진이 잠그면 운영진만 고친다 */
+  locked: boolean
+}
+
+/** 한 줄 답글을 달 수 있는 곳: 이야기거리 카드, 피드백 */
+export type ReplyTarget = 'post' | 'feedback'
+
+/** 한 줄 답글. 고치지 않고, 쓴 사람만 지운다. 긴 대화는 스터디에서 직접 */
+export type Reply = {
+  id: string
+  target: ReplyTarget
+  targetId: string
+  body: string
+  createdBy: Person
+  createdAt: number
 }
 
 /** 수정 이력: 덮어쓰기 전의 본문 한 판. by·at은 그 판을 쓴 사람과 때 */
@@ -183,6 +198,11 @@ export type MapData = {
   posts: Post[]
   profiles: Profile[]
   manual: Manual | null
-  /** 팀 멤버 (아직 아무것도 쓰지 않은 사람도 피드백을 받을 수 있게) */
+  /** 팀 멤버 (아직 아무것도 쓰지 않은 사람도 피드백을 받을 수 있게). name은 본인이 정한 이름 */
   members: Person[]
+  replies: Reply[]
+  /** 운영진 uid (콘솔에서 spaces/{id}.admins에 넣는다) */
+  admins: string[]
+  /** 일지·피드백을 이 날짜부터만 받았으면 그 날짜 ('YYYY-MM-DD'), 전부 받았으면 null */
+  since: string | null
 }
