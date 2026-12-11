@@ -16,6 +16,10 @@ export const viewport: Viewport = {
   colorScheme: 'light',
   width: 'device-width',
   initialScale: 1,
+  // 앱처럼 쓰기: 글 칸을 누를 때 저절로 확대되거나 손가락으로 확대되지 않게 (사용자 요청 2026-12-12).
+  // 글자는 화면 설정의 글자 크기로 키운다
+  maximumScale: 1,
+  userScalable: false,
   viewportFit: 'cover',
 }
 

@@ -99,6 +99,10 @@ html[data-theme='dark'] {
   }
   html {
     color-scheme: light;
+    /* 앱처럼 쓰기: 두 번 눌러 확대하지 않고, 옆으로 당겨도 바깥 여백이 끌려 나오지 않게 (사용자 제보 2026-12-12) */
+    touch-action: manipulation;
+    overflow-x: hidden;
+    overscroll-behavior: none;
   }
   body {
     background: var(--app);
@@ -109,6 +113,8 @@ html[data-theme='dark'] {
     word-break: keep-all;
     overflow-wrap: break-word;
     -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+    overscroll-behavior: none;
   }
   ::selection {
     background: var(--accent-soft);
