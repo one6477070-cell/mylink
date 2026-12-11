@@ -102,7 +102,7 @@ export type Workspace = {
   togglePin: (id: string) => void
 }
 
-export type SettingsTab = 'view' | 'ribbon' | 'hotkeys'
+export type SettingsTab = 'view' | 'ribbon' | 'mobile' | 'hotkeys'
 
 /** 다른 사람이 쓴 것 중 칸을 열기 전에 못 본 것인지 */
 export function isNew(ws: Workspace, section: keyof Seen, by: Person, at: number): boolean {

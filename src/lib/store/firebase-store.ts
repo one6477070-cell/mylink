@@ -64,7 +64,7 @@ import { EditConflict, keepRevision, type MapStore } from './types'
  *   replies/{id}      한 줄 답글 { target: 'post'|'feedback', targetId, body, createdBy, createdAt }. 쓴 사람만 지운다
  *   spaces/{spaceId}.admins  운영진 uid 목록 (콘솔에서 넣는다). 멤버 빼기, 매뉴얼 잠그기(pages/manual.locked)
  *   members/{uid}.name       본인만 바꾼다 (스터디에서 쓸 이름)
- *   settings/{uid}    내 화면 설정 { theme, fontSize, wide, font, home, pinned, ribbonOrder, ribbonHidden, hotkeys, recent, updatedAt }
+ *   settings/{uid}    내 화면 설정 { theme, fontSize, wide, font, home, pinned, ribbonOrder, ribbonHidden, mobileStyle, mobileOrder, mobileHidden, hotkeys, recent, updatedAt }
  *                     본인만 읽고 쓴다 (src/lib/settings.ts)
  */
 

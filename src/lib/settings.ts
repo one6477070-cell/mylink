@@ -9,6 +9,8 @@ export type Theme = 'light' | 'dark' | 'system'
 export type FontSize = 'small' | 'normal' | 'large'
 export type BodyFont = 'sans' | 'serif'
 export type Home = 'last' | 'graph' | 'journal'
+/** 휴대폰 아래 줄: 옆으로 밀어서 다 보기 / 몇 개만 두고 '더 보기' */
+export type MobileStyle = 'scroll' | 'more'
 
 export type Settings = {
   theme: Theme
@@ -24,6 +26,10 @@ export type Settings = {
   /** 왼쪽 아이콘 줄: 순서와 숨긴 것 (아이콘 id) */
   ribbonOrder: string[]
   ribbonHidden: string[]
+  /** 휴대폰 아래 줄: 방식, 순서와 숨긴 것 (칸 id) */
+  mobileStyle: MobileStyle
+  mobileOrder: string[]
+  mobileHidden: string[]
   /** 단축키: 명령 id → 'Mod+Alt+N' 꼴. 빈 글자는 '쓰지 않음'. 없으면 기본값 */
   hotkeys: Record<string, string>
   /** 명령 찾기에서 최근에 쓴 명령 (맨 앞이 가장 최근) */
@@ -39,6 +45,9 @@ export const DEFAULT_SETTINGS: Settings = {
   pinned: [],
   ribbonOrder: [],
   ribbonHidden: [],
+  mobileStyle: 'scroll',
+  mobileOrder: [],
+  mobileHidden: [],
   hotkeys: {},
   recent: [],
 }
@@ -69,6 +78,9 @@ export function normalizeSettings(raw: unknown): Settings {
     pinned: strList(v.pinned, PINNED_MAX),
     ribbonOrder: strList(v.ribbonOrder, 30),
     ribbonHidden: strList(v.ribbonHidden, 30),
+    mobileStyle: pick(v.mobileStyle, ['scroll', 'more'] as const, DEFAULT_SETTINGS.mobileStyle),
+    mobileOrder: strList(v.mobileOrder, 30),
+    mobileHidden: strList(v.mobileHidden, 30),
     hotkeys,
     recent: strList(v.recent, RECENT_MAX),
   }

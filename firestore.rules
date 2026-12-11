@@ -62,7 +62,7 @@ service cloud.firestore {
         allow read, delete: if isMember(spaceId) && request.auth.uid == uid;
         allow create, update: if isMember(spaceId) && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['theme', 'fontSize', 'wide', 'font', 'home', 'pinned',
-               'ribbonOrder', 'ribbonHidden', 'hotkeys', 'recent', 'updatedAt'])
+               'ribbonOrder', 'ribbonHidden', 'mobileStyle', 'mobileOrder', 'mobileHidden', 'hotkeys', 'recent', 'updatedAt'])
           && request.resource.data.theme in ['light', 'dark', 'system']
           && request.resource.data.fontSize in ['small', 'normal', 'large']
           && request.resource.data.font in ['sans', 'serif']
@@ -71,6 +71,9 @@ service cloud.firestore {
           && request.resource.data.pinned is list && request.resource.data.pinned.size() <= 30
           && request.resource.data.ribbonOrder is list && request.resource.data.ribbonOrder.size() <= 30
           && request.resource.data.ribbonHidden is list && request.resource.data.ribbonHidden.size() <= 30
+          && request.resource.data.get('mobileStyle', 'scroll') in ['scroll', 'more']
+          && request.resource.data.get('mobileOrder', []) is list && request.resource.data.get('mobileOrder', []).size() <= 30
+          && request.resource.data.get('mobileHidden', []) is list && request.resource.data.get('mobileHidden', []).size() <= 30
           && request.resource.data.hotkeys is map && request.resource.data.hotkeys.size() <= 60
           && request.resource.data.recent is list && request.resource.data.recent.size() <= 8;
       }

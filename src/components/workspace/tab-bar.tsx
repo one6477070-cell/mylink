@@ -72,7 +72,7 @@ export function TabBar({
 }) {
   const ws = useWs()
   return (
-    <div className="flex h-10 shrink-0 items-end gap-1 border-b border-line bg-app pl-1.5 pr-1.5">
+    <div className="flex h-10 shrink-0 items-end gap-1 border-b border-line bg-app pl-1.5 pr-1.5 max-md:h-12">
       <button
         type="button"
         onClick={onToggleLeft}
@@ -93,8 +93,11 @@ export function TabBar({
             <div
               key={t.key}
               className={cn(
-                'group flex h-8 min-w-0 max-w-[13rem] shrink-0 items-center rounded-t-md pl-2.5 pr-1 text-[13px]',
-                active ? 'bg-surface text-ink shadow-[0_-1px_0_var(--line),1px_0_0_var(--line),-1px_0_0_var(--line)]' : 'text-ink-2 hover:bg-hover',
+                // 휴대폰에서는 탭을 크게, 고르지 않은 탭도 진한 글씨로 (위쪽 끝이라 흐려 보인다는 제보)
+                'group flex h-8 min-w-0 max-w-[13rem] shrink-0 items-center rounded-t-md pl-2.5 pr-1 text-[13px] max-md:h-10 max-md:max-w-[10rem] max-md:text-[14px]',
+                active
+                  ? 'bg-surface font-medium text-ink shadow-[0_-1px_0_var(--line),1px_0_0_var(--line),-1px_0_0_var(--line)]'
+                  : 'text-ink-2 hover:bg-hover max-md:text-ink',
               )}
             >
               <button

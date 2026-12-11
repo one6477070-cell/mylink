@@ -116,6 +116,14 @@ html[data-theme='dark'] {
 }
 
 /* 얇은 스크롤바 */
+/* 휴대폰 아래 줄처럼 손가락으로 미는 줄: 스크롤 막대를 숨긴다 */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 .thin-scroll {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
