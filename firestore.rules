@@ -26,6 +26,12 @@ service cloud.firestore {
       return resource.data.createdBy.uid == request.auth.uid;
     }
 
+    // 운영진인지: 콘솔에서 spaces/{spaceId} 문서의 admins(배열)에 uid를 넣는다
+    function isAdmin(spaceId) {
+      return isMember(spaceId)
+        && request.auth.uid in get(/databases/$(database)/documents/spaces/$(spaceId)).data.get('admins', []);
+    }
+
     match /spaces/{spaceId} {
       allow read: if isMember(spaceId);
       allow write: if false;
@@ -42,7 +48,34 @@ service cloud.firestore {
           && request.auth.uid == uid
           && request.resource.data.code
              == get(/databases/$(database)/documents/spaces/$(spaceId)/secrets/join).data.code;
-        allow update, delete: if false;
+        // 스터디에서 쓸 이름은 본인만 바꾼다
+        allow update: if signedIn() && request.auth.uid == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 20;
+        // 멤버 빼기는 운영진만 (나 자신은 못 뺀다)
+        allow delete: if isAdmin(spaceId) && request.auth.uid != uid;
+      }
+
+      // 내 화면 설정: 계정마다 한 장. 본인만 읽고 쓴다 (src/lib/settings.ts)
+      match /settings/{uid} {
+        allow read, delete: if isMember(spaceId) && request.auth.uid == uid;
+        allow create, update: if isMember(spaceId) && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly(['theme', 'fontSize', 'wide', 'font', 'home', 'pinned',
+               'ribbonOrder', 'ribbonHidden', 'mobileStyle', 'mobileOrder', 'mobileHidden', 'hotkeys', 'recent', 'updatedAt'])
+          && request.resource.data.theme in ['light', 'dark', 'system']
+          && request.resource.data.fontSize in ['small', 'normal', 'large']
+          && request.resource.data.font in ['sans', 'serif']
+          && request.resource.data.home in ['last', 'graph', 'journal']
+          && request.resource.data.wide is bool
+          && request.resource.data.pinned is list && request.resource.data.pinned.size() <= 30
+          && request.resource.data.ribbonOrder is list && request.resource.data.ribbonOrder.size() <= 30
+          && request.resource.data.ribbonHidden is list && request.resource.data.ribbonHidden.size() <= 30
+          && request.resource.data.get('mobileStyle', 'scroll') in ['scroll', 'more']
+          && request.resource.data.get('mobileOrder', []) is list && request.resource.data.get('mobileOrder', []).size() <= 30
+          && request.resource.data.get('mobileHidden', []) is list && request.resource.data.get('mobileHidden', []).size() <= 30
+          && request.resource.data.hotkeys is map && request.resource.data.hotkeys.size() <= 60
+          && request.resource.data.recent is list && request.resource.data.recent.size() <= 8;
       }
 
       // 조각: 멤버만 읽고 쓴다
@@ -54,16 +87,149 @@ service cloud.firestore {
           (ownedByMe() && writtenByMe())
           // 남이 먼저 던진 키워드에는 '나도 던졌다'만 더할 수 있다
           || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['throwers', 'lastThrownAt'])
+          // 개념 노트 본문은 스터디원 누구나 고친다. 고친 사람은 나로 남아야 한다
+          || (resource.data.kind == 'keyword'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'updatedBy', 'updatedAt'])
+              && request.resource.data.updatedBy.uid == request.auth.uid
+              && request.resource.data.body is string
+              && request.resource.data.body.size() <= 5000)
         );
         allow delete: if isMember(spaceId) && ownedByMe();
+
+        // 수정 이력: 덮어쓰기 전 본문. 남긴 사람은 나여야 하고, 고치거나 지울 수 없다
+        match /revisions/{revisionId} {
+          allow read: if isMember(spaceId);
+          allow create: if isMember(spaceId) && request.resource.data.savedBy.uid == request.auth.uid
+            && request.resource.data.body is string && request.resource.data.body.size() <= 5000;
+          allow update, delete: if false;
+        }
       }
 
       // 연결: 멤버만 읽고, 내가 이은 선만 만들고 끊는다
       match /links/{linkId} {
         allow read: if isMember(spaceId);
         allow create: if isMember(spaceId) && writtenByMe();
-        allow update: if isMember(spaceId) && ownedByMe() && writtenByMe();
+        // 내 선의 관계 종류(rel)와 화살표 방향(from)만 바꿀 수 있다
+        allow update: if isMember(spaceId) && ownedByMe() && writtenByMe()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rel', 'from']);
         allow delete: if isMember(spaceId) && ownedByMe();
+      }
+
+      // 공유 캘린더: 누구나 올리고, 올린 사람만 고치고 지운다
+      function validEvent() {
+        let d = request.resource.data;
+        return d.title is string && d.title.size() > 0 && d.title.size() <= 60
+          && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.place is string && d.place.size() <= 60
+          && d.memo is string && d.memo.size() <= 500;
+      }
+      match /events/{eventId} {
+        allow read: if isMember(spaceId);
+        allow create: if isMember(spaceId) && writtenByMe() && validEvent();
+        allow update: if isMember(spaceId) && ownedByMe() && writtenByMe() && validEvent();
+        allow delete: if isMember(spaceId) && ownedByMe();
+      }
+
+      // 훈련 일지: id = 날짜__uid. 쓰기는 본인만, 읽기는 스터디원 모두
+      match /journals/{journalId} {
+        allow read: if isMember(spaceId);
+        allow create: if isMember(spaceId) && writtenByMe()
+          && journalId == request.resource.data.date + '__' + request.auth.uid
+          && request.resource.data.body is string
+          && request.resource.data.body.size() <= 5000;
+        allow update: if isMember(spaceId) && ownedByMe()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['body', 'updatedAt'])
+          && request.resource.data.body.size() <= 5000;
+        allow delete: if isMember(spaceId) && ownedByMe();
+      }
+
+      // 피드백 보관함: 스터디원 모두 읽고, 누구나 남기고, 쓴 사람만 고치고 지운다
+      function validFeedback() {
+        let d = request.resource.data;
+        return d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && d.to.uid is string
+          && (d.eventId == null || d.eventId is string)
+          && d.body is string && d.body.size() > 0 && d.body.size() <= 5000;
+      }
+      match /feedback/{feedbackId} {
+        allow read: if isMember(spaceId);
+        allow create: if isMember(spaceId) && writtenByMe() && validFeedback();
+        allow update: if isMember(spaceId) && ownedByMe() && writtenByMe() && validFeedback();
+        allow delete: if isMember(spaceId) && ownedByMe();
+      }
+
+      // 이야기거리 판: 누구나 올리고, 올린 사람만 고치고 지운다.
+      // '노트로 만들기'(noteId)는 누구나 적을 수 있다
+      function validPost() {
+        let d = request.resource.data;
+        return d.kind in ['question', 'issue', 'presentation']
+          && d.title is string && d.title.size() > 0 && d.title.size() <= 60
+          && d.date is string && d.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+          && (d.eventId == null || d.eventId is string)
+          && d.body is string && d.body.size() <= 5000;
+      }
+      match /posts/{postId} {
+        allow read: if isMember(spaceId);
+        allow create: if isMember(spaceId) && writtenByMe() && validPost();
+        allow update: if isMember(spaceId) && (
+          (ownedByMe() && writtenByMe() && validPost())
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['noteId'])
+              && request.resource.data.noteId is string)
+        );
+        allow delete: if isMember(spaceId) && ownedByMe();
+      }
+
+      // 배우 페이지: id = uid. 스터디원 모두 읽고, 본인만 쓴다
+      match /profiles/{uid} {
+        allow read: if isMember(spaceId);
+        allow create, update: if isMember(spaceId) && request.auth.uid == uid && writtenByMe()
+          && request.resource.data.body is string && request.resource.data.body.size() <= 5000;
+        allow delete: if false;
+      }
+
+      // 스터디 매뉴얼 (pages/manual): 누구나 고치고, 고친 사람은 나로 남아야 한다.
+      // 운영진이 잠그면(locked) 운영진만 고치고, 잠금은 운영진만 바꾼다
+      function manualEdit() {
+        return request.resource.data.updatedBy.uid == request.auth.uid
+          && request.resource.data.body is string && request.resource.data.body.size() <= 5000;
+      }
+      function lockedBefore() {
+        return resource != null && resource.data.get('locked', false) == true;
+      }
+      match /pages/{pageId} {
+        allow read: if isMember(spaceId);
+        allow create, update: if isMember(spaceId) && pageId == 'manual' && (
+          (isAdmin(spaceId) && (manualEdit()
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['locked'])))
+          || (manualEdit() && !lockedBefore() && request.resource.data.get('locked', false) == false)
+        );
+        allow delete: if false;
+
+        match /revisions/{revisionId} {
+          allow read: if isMember(spaceId);
+          allow create: if isMember(spaceId) && request.resource.data.savedBy.uid == request.auth.uid
+            && request.resource.data.body is string && request.resource.data.body.size() <= 5000;
+          allow update, delete: if false;
+        }
+      }
+
+      // 한 줄 답글: 이야기거리 카드와 피드백에. 고치지 않고, 쓴 사람만 지운다
+      match /replies/{replyId} {
+        allow read: if isMember(spaceId);
+        allow create: if isMember(spaceId) && writtenByMe()
+          && request.resource.data.target in ['post', 'feedback']
+          && request.resource.data.targetId is string
+          && request.resource.data.body is string
+          && request.resource.data.body.size() > 0 && request.resource.data.body.size() <= 200;
+        allow update: if false;
+        allow delete: if isMember(spaceId) && ownedByMe();
+      }
+
+      // 휴지통: 지운 사람만 보고, 되돌리거나 영구히 지운다
+      match /trash/{trashId} {
+        allow read, delete: if isMember(spaceId) && resource.data.deletedBy.uid == request.auth.uid;
+        allow create: if isMember(spaceId) && request.resource.data.deletedBy.uid == request.auth.uid;
+        allow update: if false;
       }
     }
   }

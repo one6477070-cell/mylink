@@ -1,77 +1,96 @@
 @import "tailwindcss";
 
 /*
- * 디자인: 블랙박스 극장의 검은 바닥 위에 붙인 바미리(스파이크) 테이프.
- * - 키워드 = 흰 테이프에 마커 글씨 (Yeon Sung)
- * - 생각, 화면 글씨 = 타자 친 글 (IBM Plex Sans KR)
- * - 색은 '누가 이었는지'에만 쓴다. 선택은 흰 빛(스포트라이트)으로 표시
+ * 디자인: 공유형 옵시디언. 밝고 따뜻한 회색 바탕, 둥근 패널, 얇은 선, 장식 없는 글씨(Pretendard).
+ * - 색은 두 가지 뜻으로만: 사람 색(누가 썼고 이었는지, src/lib/colors.ts)과
+ *   화면 강조색 하나(--accent: 지금 고른 것, 켜진 것)
+ * - 아이콘은 lucide 한 세트, 같은 굵기(1.75)와 같은 색(--text-2)으로만
  */
 :root {
-  --floor: #1e1e20;
-  --floor-raised: #28282b;
-  --floor-line: #3a3a3e;
-  --tape: #f0eee6;
-  --ink: #19191b;
-  --chalk: #e8e6df;
-  --chalk-dim: #a7a59e;
+  --app: #ebe4df;
+  --surface: #f6f1ed;
+  --raised: #fffcfa;
+  --line: #ddd3cd;
+  --line-strong: #c8bdb6;
+  --text: #2a2522;
+  --text-2: #6e655f;
+  /* 흐린 글씨도 칸·카드 바탕에서 4.5:1 이상 (WCAG 1.4.3). 더 어두운 --app 바탕 위 글씨는 --text-2를 쓴다 */
+  --text-3: #766c66;
+  --accent: #4f53b8;
+  --accent-soft: rgb(79 83 184 / 0.12);
+  /* 강조색 위에 얹는 글씨 */
+  --on-accent: #ffffff;
+  --hover: rgb(60 40 30 / 0.06);
+  --danger: #c4473d;
+  /* 알림 띠 (오프라인, 그사이 고쳤어요) */
+  --warn-bg: #fbf3e2;
+  --warn-line: #e2c48a;
+  --mark: #f3e3a6;
+  --shadow: 40 30 20;
 
-  /* shadcn/ui 토큰: 나중에 `npx shadcn add`로 붙는 컴포넌트가 이 값을 쓴다 */
-  --background: var(--floor);
-  --foreground: var(--chalk);
-  --card: var(--floor-raised);
-  --card-foreground: var(--chalk);
-  --popover: var(--floor-raised);
-  --popover-foreground: var(--chalk);
-  --primary: var(--tape);
-  --primary-foreground: var(--ink);
-  --secondary: #323236;
-  --secondary-foreground: var(--chalk);
-  --muted: #2c2c30;
-  --muted-foreground: var(--chalk-dim);
-  --accent: #323236;
-  --accent-foreground: var(--chalk);
-  --destructive: #f0645a;
-  --border: var(--floor-line);
-  --input: #48484d;
-  --ring: #ffffff;
-  --radius: 0.625rem;
+  /* 내 화면 설정 (계정별, workspace/settings-hook.ts가 바꾼다) */
+  --note-size: 15.5px;
+  --note-font: var(--font-sans);
+  --reading-width: 46rem;
+
+  --background: var(--surface);
+  --foreground: var(--text);
+  --border: var(--line);
+  --ring: var(--accent);
+  --radius: 0.5rem;
+}
+
+/* 어둡게: 밝은 판과 같은 뜻의 색을 어두운 바탕에 맞춰 다시 잰 것. 대비는 모두 4.5:1 이상 */
+html[data-theme='dark'] {
+  --app: #1b1a19;
+  --surface: #222120;
+  --raised: #2a2827;
+  --line: #3a3735;
+  --line-strong: #4d4845;
+  --text: #ece7e3;
+  --text-2: #b3aba5;
+  --text-3: #9a928c;
+  --accent: #8f93ec;
+  --accent-soft: rgb(143 147 236 / 0.16);
+  --on-accent: #16161f;
+  --hover: rgb(255 255 255 / 0.06);
+  --danger: #e7766c;
+  --warn-bg: #3a3122;
+  --warn-line: #7a6534;
+  --mark: #5c4c1c;
+  --shadow: 0 0 0;
+}
+html[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 @theme inline {
+  --color-app: var(--app);
+  --color-surface: var(--surface);
+  --color-raised: var(--raised);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-ink-3: var(--text-3);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-on-accent: var(--on-accent);
+  --color-warn: var(--warn-bg);
+  --color-warn-line: var(--warn-line);
+  --color-hover: var(--hover);
+  --color-danger: var(--danger);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
   --color-border: var(--border);
-  --color-input: var(--input);
   --color-ring: var(--ring);
 
-  --color-floor: var(--floor);
-  --color-floor-raised: var(--floor-raised);
-  --color-floor-line: var(--floor-line);
-  --color-tape: var(--tape);
-  --color-ink: var(--ink);
-  --color-chalk: var(--chalk);
-  --color-chalk-dim: var(--chalk-dim);
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
 
-  --font-sans: "IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
-  --font-marker: "Yeon Sung", "IBM Plex Sans KR", sans-serif;
-
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
 }
 
 @layer base {
@@ -79,74 +98,106 @@
     border-color: var(--border);
   }
   html {
-    color-scheme: dark;
+    color-scheme: light;
+    /* 앱처럼 쓰기: 두 번 눌러 확대하지 않고, 옆으로 당겨도 바깥 여백이 끌려 나오지 않게 (사용자 제보 2026-12-12) */
+    touch-action: manipulation;
+    overflow-x: hidden;
+    overscroll-behavior: none;
   }
   body {
-    background: var(--background);
+    background: var(--app);
     color: var(--foreground);
     font-family: var(--font-sans);
+    font-feature-settings: "ss06";
     /* 한국어는 어절 단위로 줄을 바꾼다 */
     word-break: keep-all;
     overflow-wrap: break-word;
     -webkit-tap-highlight-color: transparent;
+    overflow-x: hidden;
+    overscroll-behavior: none;
+  }
+  ::selection {
+    background: var(--accent-soft);
   }
 }
 
-/* 흰 테이프: 손으로 찢은 양 끝 */
-.tape {
-  background: var(--tape);
-  color: var(--ink);
-  font-family: var(--font-marker);
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  clip-path: polygon(
-    0 0, 100% 0,
-    calc(100% - 3px) 20%, 100% 40%, calc(100% - 2px) 60%, 100% 80%, calc(100% - 3px) 100%,
-    0 100%,
-    3px 80%, 0 60%, 2px 40%, 0 20%
-  );
+/* 얇은 스크롤바 */
+/*
+ * 화면 가장자리 여백 (아이폰 상태 표시줄·홈 막대).
+ * 아이폰 홈 화면 앱은 iOS 26 이후 env(safe-area-inset-*)가 0으로 나오는데도 위에 흐린 상태 표시줄이 겹쳐
+ * 위 탭 줄이 흐려 보이고 아래 줄이 홈 막대와 겹친다 (사용자 제보 2026-12-12, WebKit 버그 301994).
+ * 그래서 아이폰 홈 화면 앱에서만 최소 여백을 둔다. 브라우저 탭이나 안드로이드는 env 값 그대로.
+ */
+:root {
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (display-mode: standalone) {
+  @supports (-webkit-touch-callout: none) {
+    :root {
+      --safe-top: max(env(safe-area-inset-top, 0px), 16px);
+      --safe-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
+    }
+  }
 }
 
-/* 무대 평면도 격자. 중심선은 두지 않는다 */
-.floor-grid {
-  background-color: var(--floor);
-  background-image:
-    linear-gradient(to right, rgb(255 255 255 / 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgb(255 255 255 / 0.035) 1px, transparent 1px);
-  background-size: 80px 80px;
+/* 휴대폰 아래 줄처럼 손가락으로 미는 줄: 스크롤 막대를 숨긴다 */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
-/* 지도 위 툴팁 (force-graph) */
+.thin-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+/* 노트 본문 (읽기 모드) */
+.prose-note {
+  font-size: var(--note-size);
+  font-family: var(--note-font);
+  line-height: 1.75;
+  color: var(--text);
+}
+.prose-note h1 { font-size: 1.5em; font-weight: 700; margin: 1.2em 0 0.4em; line-height: 1.35; }
+.prose-note h2 { font-size: 1.25em; font-weight: 700; margin: 1.3em 0 0.35em; line-height: 1.4; }
+.prose-note h3 { font-size: 1.08em; font-weight: 650; margin: 1.1em 0 0.3em; }
+.prose-note > :first-child { margin-top: 0; }
+.prose-note p { margin: 0.35em 0; }
+.prose-note ul, .prose-note ol { margin: 0.35em 0; padding-left: 1.4em; }
+.prose-note ul { list-style: disc; }
+.prose-note ol { list-style: decimal; }
+.prose-note li { margin: 0.15em 0; }
+.prose-note li::marker { color: var(--text-3); }
+.prose-note blockquote { margin: 0.6em 0; padding: 0.1em 0 0.1em 0.9em; border-left: 3px solid var(--line-strong); color: var(--text-2); }
+.prose-note hr { margin: 1.2em 0; border: 0; border-top: 1px solid var(--line); }
+.prose-note code { font-size: 0.9em; padding: 0.1em 0.35em; border-radius: 4px; background: var(--hover); }
+.prose-note strong { font-weight: 650; }
+.prose-note mark { background: var(--mark); color: inherit; padding: 0 0.15em; border-radius: 3px; }
+
+/* 본문 폭: 읽기 좋은 폭(한 줄 약 40자) 또는 넓게. 내 화면 설정 */
+.reading {
+  max-width: var(--reading-width);
+}
+/* 편집 상자도 읽기와 같은 글자 */
+.note-editor {
+  font-size: var(--note-size) !important;
+  font-family: var(--note-font);
+}
+
+/* 그래프 위 툴팁 (force-graph) */
 .float-tooltip-kap {
-  background: var(--floor-raised) !important;
-  color: var(--chalk) !important;
-  border: 1px solid var(--floor-line);
+  background: var(--raised) !important;
+  color: var(--text) !important;
+  border: 1px solid var(--line);
   border-radius: 6px !important;
   padding: 4px 8px !important;
-  font: 500 13px/1.45 var(--font-sans) !important;
+  font: 500 12.5px/1.45 var(--font-sans) !important;
   max-width: 260px;
   white-space: normal;
-}
-
-/* 첫 화면: 테이프가 붙고 선이 그어지는 한 번의 움직임 */
-@keyframes tape-lay {
-  from { opacity: 0; transform: translateY(6px) scaleX(0.92); }
-  to { opacity: 1; transform: none; }
-}
-@keyframes thread-draw {
-  to { stroke-dashoffset: 0; }
-}
-.lay-in {
-  animation: tape-lay 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
-  animation-delay: var(--delay, 0ms);
-  transform-box: fill-box;
-  transform-origin: left center;
-}
-.draw-in {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: thread-draw 900ms cubic-bezier(0.3, 0.6, 0.2, 1) forwards;
-  animation-delay: var(--delay, 0ms);
+  box-shadow: 0 4px 16px rgb(var(--shadow) / 0.08);
 }
 
 @media (prefers-reduced-motion: reduce) {
