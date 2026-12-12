@@ -197,6 +197,7 @@ export function createDemoStore(): MapStore {
           throwers: { [user.uid]: user.name },
           body: '',
           updatedBy: null,
+          aliases: [],
         }
         commit({ ...state, fragments: { ...state.fragments, [id]: created } })
       } else if (opts?.asThrower !== false && !(user.uid in existing.throwers)) {
@@ -222,6 +223,7 @@ export function createDemoStore(): MapStore {
         throwers: { [user.uid]: user.name },
         body: '',
         updatedBy: null,
+        aliases: [],
       }
       commit({ ...state, fragments: { ...state.fragments, [id]: created } })
       return id
@@ -239,6 +241,21 @@ export function createDemoStore(): MapStore {
         ? { ...existing, rel, from }
         : { id, a: x, b: y, createdBy: user, createdAt: Date.now(), rel, from }
       commit({ ...state, links: { ...state.links, [id]: link } })
+    },
+
+    async renameNote(user, id, raw) {
+      const f = state.fragments[id]
+      if (!f || f.kind !== 'keyword') throw new Error('바꿀 노트를 찾지 못했어요.')
+      const title = cleanKeyword(raw)
+      if (!keywordKey(title)) throw new Error('제목을 적어 주세요.')
+      if (title === f.text) return
+      const taken = Object.values(state.fragments).find(
+        (x) => x.id !== id && x.kind === 'keyword' && (x.id === keywordId(title) || [x.text, ...(x.aliases ?? [])].some((n) => keywordKey(n) === keywordKey(title))),
+      )
+      if (taken) throw new Error(`‘${taken.text}’ 노트가 이미 그 이름을 써요.`)
+      const aliases = [...new Set([...(f.aliases ?? []), f.text])].filter((n) => keywordKey(n) !== keywordKey(title)).slice(-20)
+      const updated = { ...f, text: title, aliases, updatedBy: user, updatedAt: Date.now() }
+      commit({ ...state, fragments: { ...state.fragments, [id]: updated } })
     },
 
     async updateBody(user, id, raw, base) {

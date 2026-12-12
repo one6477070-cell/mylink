@@ -64,7 +64,7 @@ import { EditConflict, keepRevision, type MapStore } from './types'
  *   replies/{id}      한 줄 답글 { target: 'post'|'feedback', targetId, body, createdBy, createdAt }. 쓴 사람만 지운다
  *   spaces/{spaceId}.admins  운영진 uid 목록 (콘솔에서 넣는다). 멤버 빼기, 매뉴얼 잠그기(pages/manual.locked)
  *   members/{uid}.name       본인만 바꾼다 (스터디에서 쓸 이름)
- *   settings/{uid}    내 화면 설정 { theme, fontSize, wide, font, home, pinned, ribbonOrder, ribbonHidden, mobileStyle, mobileOrder, mobileHidden, hotkeys, recent, updatedAt }
+ *   settings/{uid}    내 화면 설정 { theme, fontSize, wide, font, home, pinned, ribbonOrder, ribbonHidden, mobileStyle, mobileOrder, mobileHidden, hotkeys, recent, livePreview, updatedAt }
  *                     본인만 읽고 쓴다 (src/lib/settings.ts)
  */
 
@@ -86,6 +86,7 @@ function toFragment(d: QueryDocumentSnapshot<DocumentData>): Fragment {
     throwers: v.throwers ?? {},
     body: typeof v.body === 'string' ? v.body : '',
     updatedBy: v.updatedBy ?? null,
+    aliases: Array.isArray(v.aliases) ? v.aliases.filter((a: unknown): a is string => typeof a === 'string') : [],
   }
 }
 
@@ -217,6 +218,7 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
 
   // 조각을 지울 때 내가 이은 선을 찾기 위해 마지막으로 받은 연결 목록을 들고 있는다
   let latestLinks: Link[] = []
+  let latestFragments: Fragment[] = []
   // 휴지통에 넣을 원래 모습과 되돌릴 때의 확인을 위해 마지막으로 받은 지도
   let latest: Partial<MapData> = {}
 
@@ -289,6 +291,7 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
             ;(parts as Record<string, unknown>)[key] = list
             latest = parts
             if (key === 'links') latestLinks = list as Link[]
+            if (key === 'fragments') latestFragments = list as Fragment[]
             push()
           },
           onError,
@@ -427,6 +430,26 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
       }
       const [x, y] = orderPair(a, b)
       await setDoc(ref, { a: x, b: y, createdBy: user, createdAt: serverTimestamp(), rel, from })
+    },
+
+    async renameNote(user, id, raw) {
+      const title = cleanKeyword(raw)
+      if (!keywordKey(title)) throw new Error('제목을 적어 주세요.')
+      const taken = latestFragments.find(
+        (x) => x.id !== id && x.kind === 'keyword' && (x.id === keywordId(title) || [x.text, ...x.aliases].some((n) => keywordKey(n) === keywordKey(title))),
+      )
+      if (taken) throw new Error(`‘${taken.text}’ 노트가 이미 그 이름을 써요.`)
+      const ref = doc(fragmentsCol, id)
+      await runTransaction(db, async (tx) => {
+        const snap = await tx.get(ref)
+        if (!snap.exists() || snap.data().kind !== 'keyword') throw new Error('바꿀 노트를 찾지 못했어요.')
+        const v = snap.data()
+        const old = String(v.text ?? '')
+        if (old === title) return
+        const before = Array.isArray(v.aliases) ? v.aliases.filter((a: unknown): a is string => typeof a === 'string') : []
+        const aliases = [...new Set([...before, old])].filter((n) => keywordKey(n) !== keywordKey(title)).slice(-20)
+        tx.update(ref, { text: title, aliases, updatedBy: user, updatedAt: serverTimestamp() })
+      })
     },
 
     async updateBody(user, id, raw, base) {

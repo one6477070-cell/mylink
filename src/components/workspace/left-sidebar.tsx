@@ -5,6 +5,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { fragmentLabel } from '@/lib/graph'
 import { buildGraph, neighborhood } from '@/lib/graph-data'
 import { matchesQuery } from '@/lib/keyword'
+import { allTags, tagTree, type TagNode } from '@/lib/tags'
 import { buildStructure, type TreeNode } from '@/lib/structure'
 import { cn } from '@/lib/utils'
 import { useWs } from './context'
@@ -85,7 +86,7 @@ function NoteTree({ currentId }: { currentId: string | null }) {
   }, [structure])
   const loose = ws.model.fragments.filter((f) => f.kind === 'keyword' && !inTree.has(f.id)).sort((a, b) => a.text.localeCompare(b.text, 'ko'))
   const memos = ws.model.fragments.filter((f) => f.kind === 'thought').sort((a, b) => b.createdAt - a.createdAt)
-  const tags = [...ws.model.tags.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'ko'))
+  const tags = useMemo(() => tagTree(allTags(ws.model)), [ws.model])
 
   const pinned = ws.settings.pinned.filter((id) => ws.model.byId.has(id))
 
@@ -121,26 +122,47 @@ function NoteTree({ currentId }: { currentId: string | null }) {
       )}
       {tags.length > 0 && (
         <Group title="태그">
-          <div className="flex flex-wrap gap-1 px-2 pb-1 pt-0.5">
-            {tags.map(([tag, ids]) => (
-              <button
-                key={tag}
-                type="button"
-                onClick={() => {
-                  ws.setHighlight({ ids: new Set(ids), label: `#${tag}` })
-                  ws.open({ kind: 'graph' })
-                }}
-                className="flex items-center gap-0.5 rounded-md bg-accent-soft px-1.5 py-0.5 text-xs text-accent hover:brightness-95"
-              >
-                <Hash className="size-3" strokeWidth={2} aria-hidden />
-                {tag}
-                <span className="ml-0.5 text-accent/70">{ids.length}</span>
-              </button>
-            ))}
-          </div>
+          {tags.map((n) => (
+            <TagRow key={n.path} node={n} depth={0} />
+          ))}
         </Group>
       )}
       {ws.model.fragments.length === 0 && <p className="px-2 py-2 text-[13px] text-ink-3">아직 노트가 없어요.</p>}
+    </>
+  )
+}
+
+/** 겹친 태그 나무 한 줄 (#연기론 › 스타니슬랍스키). 누르면 태그 모아 보기 */
+function TagRow({ node, depth }: { node: TagNode; depth: number }) {
+  const ws = useWs()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <div className="flex items-center" style={{ paddingLeft: depth * 14 }}>
+        {node.children.length > 0 ? (
+          <button
+            type="button"
+            aria-label={open ? `${node.name} 접기` : `${node.name} 펼치기`}
+            aria-expanded={open}
+            onClick={() => setOpen((v) => !v)}
+            className="grid size-6 shrink-0 place-items-center rounded text-ink-3 hover:bg-hover hover:text-ink"
+          >
+            <ChevronRight className={cn('size-3.5 transition-transform', open && 'rotate-90')} strokeWidth={1.75} />
+          </button>
+        ) : (
+          <span className="size-6 shrink-0" />
+        )}
+        <button
+          type="button"
+          onClick={() => ws.open({ kind: 'tag', tag: node.path })}
+          className="flex min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-1 text-left text-[13px] text-ink-2 hover:bg-hover hover:text-ink"
+        >
+          <Hash className="size-3.5 shrink-0 text-ink-3" strokeWidth={1.75} aria-hidden />
+          <span className="truncate">{node.name}</span>
+          <span className="ml-auto pl-2 text-xs text-ink-3">{node.total}</span>
+        </button>
+      </div>
+      {open && node.children.map((c) => <TagRow key={c.path} node={c} depth={depth + 1} />)}
     </>
   )
 }

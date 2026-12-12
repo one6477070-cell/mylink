@@ -19,6 +19,7 @@ export type Tab =
   | { key: 'manual'; kind: 'manual' }
   | { key: string; kind: 'actor'; uid: string }
   | { key: 'activity'; kind: 'activity' }
+  | { key: string; kind: 'tag'; tag: string }
 
 export type TabInput =
   | { kind: 'graph' }
@@ -33,6 +34,8 @@ export type TabInput =
   | { kind: 'actor'; uid: string }
   /** 새 소식: 마지막으로 본 뒤 다른 사람이 한 것 */
   | { kind: 'activity' }
+  /** 태그 모아 보기: 이 태그(와 그 아래 태그)가 붙은 글 */
+  | { kind: 'tag'; tag: string }
 
 /** '이 훈련에 피드백 남기기'에서 보관함 입력을 미리 채울 값 */
 export type FeedbackPreset = { date: string; to?: Person; eventId?: string | null }
@@ -41,6 +44,7 @@ export function tabKey(t: TabInput): string {
   if (t.kind === 'note') return `note:${t.id}`
   if (t.kind === 'journal') return `journal:${t.date}__${t.uid}`
   if (t.kind === 'actor') return `actor:${t.uid}`
+  if (t.kind === 'tag') return `tag:${t.tag}`
   return t.kind
 }
 

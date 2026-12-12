@@ -9,7 +9,7 @@ import { formatWhen } from '@/lib/misc'
 import { PersonName, ViewHeader } from './bits'
 import { useWs } from './context'
 import { LinkEditor } from './link-editor'
-import { Markdown } from './markdown'
+import { Markdown, toggleTaskLine } from './markdown'
 import { RevisionsButton } from './revisions'
 import { saveStateText, useAutosave } from './autosave'
 
@@ -124,7 +124,12 @@ export function ManualView() {
             </>
           ) : manual?.body.trim() ? (
             <div onDoubleClick={() => start(manual.body)}>
-              <Markdown text={manual.body} exists={(x) => ws.model.byId.has(x)} onLink={(t) => ws.openTitle(t)} />
+              <Markdown
+                text={manual.body}
+                exists={(x) => ws.model.byId.has(x)}
+                onLink={(t) => ws.openTitle(t)}
+                onToggleTask={canEdit ? (line, checked) => void ws.run(() => ws.store.saveManual(ws.user, toggleTaskLine(manual.body, line, checked))) : undefined}
+              />
             </div>
           ) : (
             <div className="rounded-lg border border-dashed border-line-strong px-4 py-6 text-sm text-ink-2">

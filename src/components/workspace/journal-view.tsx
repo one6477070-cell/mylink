@@ -10,7 +10,7 @@ import { formatWhen } from '@/lib/misc'
 import { cn } from '@/lib/utils'
 import { useWs } from './context'
 import { LinkEditor } from './link-editor'
-import { Markdown } from './markdown'
+import { Markdown, toggleTaskLine } from './markdown'
 import { saveStateText, useAutosave } from './autosave'
 
 const TEMPLATE = ['## 오늘 한 훈련', '- ', '', '## 알아챈 것', '- ', '', '## 다음에 해 볼 것', '- '].join('\n')
@@ -186,12 +186,17 @@ function JournalBody({ date, uid }: { date: string; uid: string }) {
                   저장하고 읽기
                 </Button>
                 <span role="status" className="text-xs text-ink-2">{saveStateText(auto.state, auto.dirty)}</span>
-                <span className="ml-auto pr-1 text-xs text-ink-3 max-sm:hidden">[[ 로 개념 링크 · 다 지우고 ‘저장하고 읽기’를 누르면 일지가 지워져요</span>
+                <span className="ml-auto pr-1 text-xs text-ink-3 max-sm:hidden">[[ 링크 · / 메뉴 · 다 지우고 ‘저장하고 읽기’를 누르면 일지가 지워져요</span>
               </div>
             </>
           ) : j ? (
             <div onDoubleClick={() => mine && startEdit()}>
-              <Markdown text={j.body} exists={(x) => ws.model.byId.has(x)} onLink={(t) => ws.openTitle(t)} />
+              <Markdown
+                text={j.body}
+                exists={(x) => ws.model.byId.has(x)}
+                onLink={(t) => ws.openTitle(t)}
+                onToggleTask={mine ? (line, checked) => void ws.run(() => ws.store.saveJournal(ws.user, j.date, toggleTaskLine(j.body, line, checked))) : undefined}
+              />
             </div>
           ) : mine ? (
             <button type="button" onClick={() => startEdit()} className="w-full rounded-lg border border-dashed border-line-strong px-4 py-6 text-left text-sm text-ink-2 hover:bg-hover">

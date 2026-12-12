@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { buildModel } from '@/lib/graph'
-import { cleanKeyword, keywordId, keywordKey } from '@/lib/keyword'
+import { cleanKeyword, keywordKey } from '@/lib/keyword'
 import { describeError } from '@/lib/misc'
 import { journalId, todayKey } from '@/lib/dates'
 import { comboFromEvent } from '@/lib/hotkeys'
@@ -56,6 +56,7 @@ import { StructureView } from './structure-view'
 import { TabBar } from './tab-bar'
 import { TrashDialog } from './trash-dialog'
 import { ActivityView } from './activity-view'
+import { TagView } from './tag-view'
 import { NameDialog, WelcomeDialog, isWelcomed } from './welcome'
 import { MembersDialog } from './members-dialog'
 import { MobileBar } from './mobile-bar'
@@ -83,6 +84,7 @@ function toTab(t: TabInput): Tab {
   if (t.kind === 'manual') return { key: 'manual', kind: 'manual' }
   if (t.kind === 'actor') return { key, kind: 'actor', uid: t.uid }
   if (t.kind === 'activity') return { key: 'activity', kind: 'activity' }
+  if (t.kind === 'tag') return { key, kind: 'tag', tag: t.tag }
   return GRAPH_TAB
 }
 
@@ -100,6 +102,7 @@ function toInput(t: Tab): TabInput {
   if (t.kind === 'journal') return { kind: 'journal', date: t.date, uid: t.uid }
   if (t.kind === 'feedback') return { kind: 'feedback', uid: t.uid }
   if (t.kind === 'actor') return { kind: 'actor', uid: t.uid }
+  if (t.kind === 'tag') return { kind: 'tag', tag: t.tag }
   return { kind: t.kind }
 }
 
@@ -291,7 +294,7 @@ export function Workspace({
     (title: string) => {
       const label = cleanKeyword(title)
       if (!keywordKey(label)) return
-      const id = keywordId(label)
+      const id = model.idOf(label)
       if (model.byId.has(id)) {
         open({ kind: 'note', id })
         return
@@ -516,6 +519,7 @@ export function Workspace({
               {active.kind === 'manual' && <div className="absolute inset-0"><ManualView /></div>}
               {active.kind === 'actor' && <div className="absolute inset-0"><ActorView key={active.uid} uid={active.uid} /></div>}
               {active.kind === 'activity' && <div className="absolute inset-0"><ActivityView /></div>}
+              {active.kind === 'tag' && <div className="absolute inset-0"><TagView key={active.tag} tag={active.tag} /></div>}
             </div>
           </main>
 

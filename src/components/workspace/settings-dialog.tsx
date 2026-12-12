@@ -156,6 +156,17 @@ function ViewTab({ deviceFontSize, onDeviceFontSize }: { deviceFontSize: FontSiz
           ]}
         />
       </Row>
+      <Row label="고칠 때" hint="바로 보기: 쓰는 줄만 마크다운 글자가 보이고 나머지는 읽는 모양 그대로예요">
+        <Segmented<'live' | 'source'>
+          label="고칠 때"
+          value={s.livePreview ? 'live' : 'source'}
+          onChange={(v) => ws.updateSettings({ livePreview: v === 'live' })}
+          options={[
+            { value: 'live', label: '바로 보기' },
+            { value: 'source', label: '마크다운 글자' },
+          ]}
+        />
+      </Row>
       <Row label="본문 글꼴">
         <Segmented<BodyFont>
           label="본문 글꼴"

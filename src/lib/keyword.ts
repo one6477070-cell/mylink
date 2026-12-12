@@ -57,6 +57,20 @@ export function findWikiLinks(text: string): string[] {
   return [...found.values()]
 }
 
+/** 제목을 바꾼 노트로 가는 [[링크]]를 새 이름으로 바꾼다. 별칭(|)과 제목(#)은 그대로 둔다 */
+export function renameWikiLinks(text: string, oldTitle: string, newTitle: string): string {
+  const from = keywordKey(oldTitle)
+  return text.replace(WIKI, (all, inner: string) => {
+    const bar = inner.indexOf('|')
+    const left = bar < 0 ? inner : inner.slice(0, bar)
+    const rest = bar < 0 ? '' : inner.slice(bar)
+    const hash = left.indexOf('#')
+    const target = hash < 0 ? left : left.slice(0, hash)
+    if (keywordKey(target) !== from) return all
+    return `[[${newTitle}${hash < 0 ? '' : left.slice(hash)}${rest}]]`
+  })
+}
+
 /** 글 속 #태그 (옵시디언처럼 띄어쓰기 앞에서 끊긴다. ## 제목은 태그가 아니다) */
 export function findTags(text: string): string[] {
   const found = new Set<string>()

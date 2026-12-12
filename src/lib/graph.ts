@@ -21,6 +21,8 @@ export type Mention = { from: string; to: string }
 export type MapModel = {
   fragments: Fragment[]
   byId: Map<string, Fragment>
+  /** [[제목]]이 가리키는 노트 id. 제목을 바꾼 노트는 지금 이름과 예전 이름 모두 그 노트로 간다 */
+  idOf: (title: string) => string
   /** 두 끝이 모두 남아 있는 연결만 */
   links: Link[]
   linksOf: Map<string, Link[]>
@@ -88,6 +90,19 @@ export function buildModel(raw: MapData): MapModel {
   const data = applyNames(raw)
   const fragments = [...data.fragments].sort((x, y) => x.createdAt - y.createdAt)
   const byId = new Map(fragments.map((f) => [f.id, f]))
+  // 제목을 바꾼 노트: 지금 이름과 예전 이름 → 노트 id
+  const renamed = new Map<string, string>()
+  for (const f of fragments) {
+    if (f.kind !== 'keyword') continue
+    for (const name of [...(f.aliases ?? []), f.text]) {
+      const k = keywordId(name)
+      if (k !== f.id && !byId.has(k)) renamed.set(k, f.id)
+    }
+  }
+  const idOf = (title: string) => {
+    const k = keywordId(title)
+    return renamed.get(k) ?? k
+  }
   const links = data.links
     .filter((l) => l.a !== l.b && byId.has(l.a) && byId.has(l.b))
     .sort((x, y) => x.createdAt - y.createdAt)
@@ -113,7 +128,7 @@ export function buildModel(raw: MapData): MapModel {
     if (f.kind !== 'keyword' || !f.body) continue
     for (const tag of findTags(f.body)) tags.set(tag, [...(tags.get(tag) ?? []), f.id])
     for (const label of findWikiLinks(f.body)) {
-      const to = keywordId(label)
+      const to = idOf(label)
       if (to === f.id) continue
       if (!byId.has(to)) {
         unresolved.set(f.id, [...(unresolved.get(f.id) ?? []), label])
@@ -127,7 +142,7 @@ export function buildModel(raw: MapData): MapModel {
   const journals = [...(data.journals ?? [])].sort((x, y) => y.date.localeCompare(x.date) || x.createdAt - y.createdAt)
   for (const j of journals) {
     for (const label of findWikiLinks(j.body)) {
-      const to = keywordId(label)
+      const to = idOf(label)
       if (byId.has(to)) addBack(to, { kind: 'journal', id: j.id })
     }
   }
@@ -137,7 +152,7 @@ export function buildModel(raw: MapData): MapModel {
   const profiles = data.profiles ?? []
   const mentionIn = (body: string, from: Backlink) => {
     for (const label of findWikiLinks(body)) {
-      const to = keywordId(label)
+      const to = idOf(label)
       if (byId.has(to)) addBack(to, from)
     }
   }
@@ -182,6 +197,7 @@ export function buildModel(raw: MapData): MapModel {
   return {
     fragments,
     byId,
+    idOf,
     links,
     linksOf,
     people,

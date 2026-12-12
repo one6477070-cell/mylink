@@ -1,14 +1,15 @@
 'use client'
 
-import { ArrowDown, Plus, Waypoints } from 'lucide-react'
+import { ArrowDown, Plus, Waypoints, PencilLine } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input, inputClass } from '@/components/ui/input'
 import { otherEnd, type MapModel } from '@/lib/graph'
 import { neighborhood } from '@/lib/graph-data'
-import { cleanKeyword, KEYWORD_MAX, keywordId, keywordKey } from '@/lib/keyword'
+import { cleanKeyword, KEYWORD_MAX, keywordKey } from '@/lib/keyword'
 import { buildStructure, type TreeNode } from '@/lib/structure'
 import { cn } from '@/lib/utils'
+import { TitleInput } from './rename'
 import { useWs } from './context'
 
 /*
@@ -139,6 +140,7 @@ function Branch({ nodes, depth }: { nodes: TreeNode[]; depth: number }) {
 function Row({ node, number }: { node: TreeNode; number?: number }) {
   const ws = useWs()
   const [adding, setAdding] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   const f = ws.model.byId.get(node.id)
   if (!f) return null
   const organic = organicOf(ws.model, node.id)
@@ -150,9 +152,13 @@ function Row({ node, number }: { node: TreeNode; number?: number }) {
         ) : (
           <span className="ml-1.5 size-1.5 shrink-0 rounded-full bg-ink-3/60" aria-hidden />
         )}
-        <button type="button" onClick={() => ws.open({ kind: 'note', id: f.id })} className="min-w-0 flex-1 truncate py-1 text-left text-sm text-ink hover:text-accent">
-          {f.text}
-        </button>
+        {renaming ? (
+          <TitleInput id={f.id} onDone={() => setRenaming(false)} />
+        ) : (
+          <button type="button" onClick={() => ws.open({ kind: 'note', id: f.id })} onDoubleClick={() => setRenaming(true)} className="min-w-0 flex-1 truncate py-1 text-left text-sm text-ink hover:text-accent">
+            {f.text}
+          </button>
+        )}
         {organic.size > 0 && (
           <button
             type="button"
@@ -167,6 +173,17 @@ function Row({ node, number }: { node: TreeNode; number?: number }) {
           >
             <Waypoints className="size-3.5" strokeWidth={1.75} aria-hidden />
             {organic.size}
+          </button>
+        )}
+        {!renaming && (
+          <button
+            type="button"
+            aria-label={`${f.text} 제목 바꾸기`}
+            title="제목 바꾸기"
+            onClick={() => setRenaming(true)}
+            className="flex size-6 shrink-0 items-center justify-center rounded text-ink-3 opacity-0 hover:text-ink focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100"
+          >
+            <PencilLine className="size-3.5" strokeWidth={1.75} />
           </button>
         )}
         <button
@@ -200,7 +217,7 @@ function AddChild({ parentId, label, autoOpen = false, onDone }: { parentId: str
     const name = cleanKeyword(text)
     if (!keywordKey(name)) return
     const ok = await ws.run(async () => {
-      const id = ws.model.byId.has(keywordId(name)) ? keywordId(name) : await ws.store.addKeyword(ws.user, name, { asThrower: true })
+      const id = ws.model.byId.has(ws.model.idOf(name)) ? ws.model.idOf(name) : await ws.store.addKeyword(ws.user, name, { asThrower: true })
       if (id === parentId) throw new Error('자기 자신을 하위 개념으로 넣을 수 없어요.')
       await ws.store.connect(ws.user, parentId, id, 'includes')
     }, '이었어요')
@@ -262,7 +279,7 @@ function NewSystemCard() {
     const sub = cleanKeyword(child)
     if (!keywordKey(top) || !keywordKey(sub)) return
     const ok = await ws.run(async () => {
-      const ensure = async (label: string) => (ws.model.byId.has(keywordId(label)) ? keywordId(label) : ws.store.addKeyword(ws.user, label, { asThrower: true }))
+      const ensure = async (label: string) => (ws.model.byId.has(ws.model.idOf(label)) ? ws.model.idOf(label) : ws.store.addKeyword(ws.user, label, { asThrower: true }))
       const a = await ensure(top)
       const b = await ensure(sub)
       if (a === b) throw new Error('시스템과 하위 개념의 이름이 같아요.')

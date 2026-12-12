@@ -63,6 +63,11 @@ export interface MapStore {
    */
   addKeyword(user: Person, label: string, opts?: { asThrower?: boolean }): Promise<string>
   addThought(user: Person, text: string): Promise<string>
+  /**
+   * 개념 노트 제목 바꾸기. 노트 id는 그대로 두고 예전 이름을 aliases에 남긴다
+   * (예전 이름으로 쓴 [[링크]]도 계속 이어지게). 다른 노트가 이미 쓰는 이름이면 막는다.
+   */
+  renameNote(user: Person, id: string, title: string): Promise<void>
 
   /**
    * 두 조각을 잇는다. 방향이 있는 관계는 from → to.

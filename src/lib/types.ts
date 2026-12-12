@@ -29,6 +29,8 @@ export type Fragment = {
   body: string
   /** 본문을 마지막으로 고친 사람 (아직 아무도 안 고쳤으면 null) */
   updatedBy: Person | null
+  /** 개념 노트만: 제목을 바꾸기 전 이름들. 예전 이름으로 쓴 [[링크]]도 이 노트로 이어진다 */
+  aliases: string[]
 }
 
 /**

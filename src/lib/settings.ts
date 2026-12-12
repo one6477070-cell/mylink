@@ -34,6 +34,8 @@ export type Settings = {
   hotkeys: Record<string, string>
   /** 명령 찾기에서 최근에 쓴 명령 (맨 앞이 가장 최근) */
   recent: string[]
+  /** 고칠 때 바로 보기(라이브 프리뷰). 끄면 마크다운 글자 그대로 고친다 */
+  livePreview: boolean
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -50,6 +52,7 @@ export const DEFAULT_SETTINGS: Settings = {
   mobileHidden: [],
   hotkeys: {},
   recent: [],
+  livePreview: true,
 }
 
 export const PINNED_MAX = 30
@@ -83,6 +86,7 @@ export function normalizeSettings(raw: unknown): Settings {
     mobileHidden: strList(v.mobileHidden, 30),
     hotkeys,
     recent: strList(v.recent, RECENT_MAX),
+    livePreview: v.livePreview !== false,
   }
 }
 

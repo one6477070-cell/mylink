@@ -4,7 +4,7 @@ import { ChevronDown, FileText, LayoutDashboard, MessageSquareText, NotebookPen,
 import { useMemo, useState, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { fragmentLabel, otherEnd } from '@/lib/graph'
-import { cleanKeyword, displayThought, findWikiLinks, keywordId, keywordKey, matchesQuery, unlinkedSnippet } from '@/lib/keyword'
+import { cleanKeyword, displayThought, findWikiLinks, keywordKey, matchesQuery, unlinkedSnippet } from '@/lib/keyword'
 import { RELATIONS, RELATION_ORDER, arrowFrom, relationFrom } from '@/lib/relations'
 import type { Journal } from '@/lib/types'
 import { cn } from '@/lib/utils'
@@ -184,7 +184,7 @@ function OutLinks({ body }: { body: string }) {
       {targets.length === 0 && <Empty>본문에 [[링크]]가 없어요.</Empty>}
       <ul>
         {targets.map((t) => {
-          const exists = ws.model.byId.has(keywordId(t))
+          const exists = ws.model.byId.has(ws.model.idOf(t))
           return (
             <Row
               key={t}
@@ -193,7 +193,7 @@ function OutLinks({ body }: { body: string }) {
               dashed={!exists}
               snippet={exists ? undefined : '아직 없는 노트예요. 누르면 만들어요'}
               onClick={() => ws.openTitle(t)}
-              preview={exists ? keywordId(t) : undefined}
+              preview={exists ? ws.model.idOf(t) : undefined}
             />
           )
         })}
@@ -287,7 +287,7 @@ function Relations({ id }: { id: string }) {
         .filter((f) => f.id !== id && !mineTo.has(f.id) && matchesQuery(f.kind === 'thought' ? displayThought(f.text) : f.text, query))
         .slice(0, 6)
     : []
-  const canCreate = Boolean(keywordKey(query) && !ws.model.byId.has(keywordId(query)))
+  const canCreate = Boolean(keywordKey(query) && !ws.model.byId.has(ws.model.idOf(query)))
 
   // 관계 종류별로 묶어서
   const groups = RELATION_ORDER.map((rel) => ({ rel, items: links.filter((l) => l.rel === rel) })).filter((g) => g.items.length)

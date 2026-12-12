@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { todayKey } from '@/lib/dates'
 import { POST_KINDS, POST_KIND_LIST } from '@/lib/entries'
-import { BODY_MAX, displayThought, keywordId } from '@/lib/keyword'
+import { BODY_MAX, displayThought } from '@/lib/keyword'
 import type { Post, PostInput, PostKind } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { EventSelect, FilterChip, PersonName, ViewHeader, shortDay } from './bits'
@@ -150,7 +150,7 @@ function PostDetail({ post, onEdit, onClose }: { post: Post; onEdit: () => void;
   const mine = post.createdBy.uid === ws.user.uid
   const ev = post.eventId ? ws.model.events.find((e) => e.id === post.eventId) : null
   const note = post.noteId ? ws.model.byId.get(post.noteId) : null
-  const existing = ws.model.byId.get(keywordId(post.title))
+  const existing = ws.model.byId.get(ws.model.idOf(post.title))
 
   // 노트로 만들기: 같은 이름의 개념 노트로 잇는다. 없으면 만들고, 본문이 비었을 때만 카드 글을 참고로 한 번 넣어 준다
   const makeNote = () =>

@@ -15,7 +15,7 @@ import {
 import { useMemo, useState } from 'react'
 import { POST_KINDS } from '@/lib/entries'
 import { fragmentLabel } from '@/lib/graph'
-import { cleanKeyword, displayThought, keywordId, keywordKey, matchesQuery } from '@/lib/keyword'
+import { cleanKeyword, displayThought, keywordKey, matchesQuery } from '@/lib/keyword'
 import { cn } from '@/lib/utils'
 import { useWs, type TabInput } from './context'
 
@@ -136,7 +136,7 @@ export function QuickSwitcher({ onClose }: { onClose: () => void }) {
         .sort((a, b) => b.date.localeCompare(a.date))
         .map((e) => ({ key: `e:${e.id}`, group: '일정', icon: CalendarDays, title: `${e.date.slice(5).replace('-', '.')} ${e.title}`, snippet: e.place || undefined, open: { kind: 'calendar' } })),
     )
-    if (keywordKey(query) && !m.byId.has(keywordId(query))) {
+    if (keywordKey(query) && !m.byId.has(m.idOf(query))) {
       out.push({ key: 'create', group: '새로 만들기', icon: FilePlus2, title: `‘${cleanKeyword(query)}’ 새 노트 만들기`, open: null })
     }
     return out

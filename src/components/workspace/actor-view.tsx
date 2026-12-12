@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { ViewHeader, shortDay } from './bits'
 import { useWs } from './context'
 import { LinkEditor } from './link-editor'
-import { Markdown } from './markdown'
+import { Markdown, toggleTaskLine } from './markdown'
 import { saveStateText, useAutosave } from './autosave'
 
 const SHOW = 5
@@ -115,7 +115,12 @@ export function ActorView({ uid }: { uid: string }) {
             </>
           ) : profile?.body.trim() ? (
             <div onDoubleClick={() => mine && start()}>
-              <Markdown text={profile.body} exists={(x) => ws.model.byId.has(x)} onLink={(t) => ws.openTitle(t)} />
+              <Markdown
+                text={profile.body}
+                exists={(x) => ws.model.byId.has(x)}
+                onLink={(t) => ws.openTitle(t)}
+                onToggleTask={mine ? (line, checked) => void ws.run(() => ws.store.saveProfile(ws.user, toggleTaskLine(profile.body, line, checked))) : undefined}
+              />
               <p className="mt-3 text-xs text-ink-3">{formatWhen(profile.updatedAt)}에 고쳤어요</p>
             </div>
           ) : mine ? (

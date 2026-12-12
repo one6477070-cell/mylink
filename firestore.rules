@@ -62,7 +62,7 @@ service cloud.firestore {
         allow read, delete: if isMember(spaceId) && request.auth.uid == uid;
         allow create, update: if isMember(spaceId) && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['theme', 'fontSize', 'wide', 'font', 'home', 'pinned',
-               'ribbonOrder', 'ribbonHidden', 'mobileStyle', 'mobileOrder', 'mobileHidden', 'hotkeys', 'recent', 'updatedAt'])
+               'ribbonOrder', 'ribbonHidden', 'mobileStyle', 'mobileOrder', 'mobileHidden', 'hotkeys', 'recent', 'livePreview', 'updatedAt'])
           && request.resource.data.theme in ['light', 'dark', 'system']
           && request.resource.data.fontSize in ['small', 'normal', 'large']
           && request.resource.data.font in ['sans', 'serif']
@@ -75,7 +75,8 @@ service cloud.firestore {
           && request.resource.data.get('mobileOrder', []) is list && request.resource.data.get('mobileOrder', []).size() <= 30
           && request.resource.data.get('mobileHidden', []) is list && request.resource.data.get('mobileHidden', []).size() <= 30
           && request.resource.data.hotkeys is map && request.resource.data.hotkeys.size() <= 60
-          && request.resource.data.recent is list && request.resource.data.recent.size() <= 8;
+          && request.resource.data.recent is list && request.resource.data.recent.size() <= 8
+          && request.resource.data.get('livePreview', true) is bool;
       }
 
       // 조각: 멤버만 읽고 쓴다
@@ -93,6 +94,15 @@ service cloud.firestore {
               && request.resource.data.updatedBy.uid == request.auth.uid
               && request.resource.data.body is string
               && request.resource.data.body.size() <= 5000)
+          // 개념 노트 제목 바꾸기도 스터디원 누구나. 예전 이름은 aliases에 남는다
+          || (resource.data.kind == 'keyword'
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'aliases', 'updatedBy', 'updatedAt'])
+              && request.resource.data.updatedBy.uid == request.auth.uid
+              && request.resource.data.text is string
+              && request.resource.data.text.size() > 0
+              && request.resource.data.text.size() <= 60
+              && request.resource.data.aliases is list
+              && request.resource.data.aliases.size() <= 20)
         );
         allow delete: if isMember(spaceId) && ownedByMe();
 

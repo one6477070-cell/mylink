@@ -1,6 +1,6 @@
 'use client'
 
-import { BookOpen, CalendarClock, ChevronRight, Hash, Layers, Pencil, Pin, PinOff, Trash2, UserRound, Users, type LucideIcon } from 'lucide-react'
+import { BookOpen, CalendarClock, ChevronRight, Hash, Layers, Pencil, Pin, PinOff, Trash2, UserRound, Users, type LucideIcon, PencilLine } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { canRemove, otherEnd } from '@/lib/graph'
@@ -9,7 +9,8 @@ import { formatWhen } from '@/lib/misc'
 import type { Fragment } from '@/lib/types'
 import { useWs, whoDid } from './context'
 import { LinkEditor } from './link-editor'
-import { Markdown } from './markdown'
+import { Markdown, toggleTaskLine } from './markdown'
+import { TitleInput } from './rename'
 import { RevisionsButton } from './revisions'
 import { saveStateText, useAutosave } from './autosave'
 
@@ -36,6 +37,7 @@ function NoteBody({ f }: { f: Fragment }) {
   const [draft, setDraft] = useState(f.body)
   const [base, setBase] = useState(f.updatedAt)
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const [renaming, setRenaming] = useState(false)
   const isNote = f.kind === 'keyword'
   const pinned = ws.settings.pinned.includes(f.id)
   const tags = isNote ? findTags(f.body) : []
@@ -102,7 +104,29 @@ function NoteBody({ f }: { f: Fragment }) {
             ))}
         </div>
 
-        <h1 className="mt-3 text-[28px] font-bold leading-tight text-ink">{isNote ? f.text : '메모'}</h1>
+        {isNote && renaming ? (
+          <TitleInput id={f.id} onDone={() => setRenaming(false)} className="mt-3" />
+        ) : (
+          <div className="group/title mt-3 flex items-start gap-1.5">
+            <h1 className="min-w-0 text-[28px] font-bold leading-tight text-ink" onDoubleClick={isNote ? () => setRenaming(true) : undefined}>
+              {isNote ? f.text : '메모'}
+            </h1>
+            {isNote && (
+              <button
+                type="button"
+                onClick={() => setRenaming(true)}
+                aria-label="제목 바꾸기"
+                title="제목 바꾸기"
+                className="mt-1.5 grid size-7 shrink-0 place-items-center rounded text-ink-3 opacity-0 hover:bg-hover hover:text-ink focus-visible:opacity-100 group-hover/title:opacity-100 max-md:opacity-100"
+              >
+                <PencilLine className="size-4" strokeWidth={1.75} />
+              </button>
+            )}
+          </div>
+        )}
+        {isNote && f.aliases?.length > 0 && (
+          <p className="mt-1 text-xs text-ink-3">예전 이름: {f.aliases.join(', ')} · 예전 이름으로 쓴 링크도 이 노트로 와요</p>
+        )}
 
         {/* 속성 (옵시디언 프로퍼티처럼) */}
         <dl className="mt-5 space-y-1.5 border-b border-line pb-5 text-sm">
@@ -134,9 +158,15 @@ function NoteBody({ f }: { f: Fragment }) {
             <Prop icon={Hash} label="태그">
               <span className="flex flex-wrap gap-1.5">
                 {tags.map((t) => (
-                  <span key={t} className="rounded-full bg-accent-soft px-2 py-px text-[13px] text-accent">
+                  <button
+                    key={t}
+                    type="button"
+                    onClick={() => ws.open({ kind: 'tag', tag: t })}
+                    title={`#${t} 모아 보기`}
+                    className="rounded-full bg-accent-soft px-2 py-px text-[13px] text-accent hover:underline"
+                  >
                     #{t}
-                  </span>
+                  </button>
                 ))}
               </span>
             </Prop>
@@ -184,12 +214,17 @@ function NoteBody({ f }: { f: Fragment }) {
                   저장하고 읽기
                 </Button>
                 <span role="status" className="text-xs text-ink-2">{conflict ? '그사이 다른 사람이 고쳐서 자동 저장을 멈췄어요' : saveStateText(auto.state, auto.dirty)}</span>
-                <span className="ml-auto pr-1 text-xs text-ink-3 max-sm:hidden">[[ 로 링크 · 스터디원 누구나 고칠 수 있어요</span>
+                <span className="ml-auto pr-1 text-xs text-ink-3 max-sm:hidden">[[ 링크 · / 메뉴 · 스터디원 누구나 고칠 수 있어요</span>
               </div>
             </>
           ) : f.body ? (
             <div onDoubleClick={startEdit} data-note-body>
-              <Markdown text={f.body} exists={(x) => ws.model.byId.has(x)} onLink={(t) => ws.openTitle(t)} />
+              <Markdown
+                text={f.body}
+                exists={(x) => ws.model.byId.has(x)}
+                onLink={(t) => ws.openTitle(t)}
+                onToggleTask={(line, checked) => void ws.run(() => ws.store.updateBody(ws.user, f.id, toggleTaskLine(f.body, line, checked)))}
+              />
             </div>
           ) : (
             <button type="button" onClick={startEdit} className="w-full rounded-lg border border-dashed border-line-strong px-4 py-6 text-left text-sm text-ink-2 hover:bg-hover">

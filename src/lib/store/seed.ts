@@ -51,6 +51,7 @@ export function createSeed(now = Date.now()): DemoState {
       throwers: Object.fromEntries([by, ...alsoBy].map((p) => [p.uid, p.name])),
       body,
       updatedBy: null,
+      aliases: [],
     }
     return id
   }
@@ -67,6 +68,7 @@ export function createSeed(now = Date.now()): DemoState {
       throwers: { [by.uid]: by.name },
       body: '',
       updatedBy: null,
+      aliases: [],
     }
     return id
   }
