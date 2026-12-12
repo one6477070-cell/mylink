@@ -253,8 +253,24 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
     await setDoc(feedRef(key), { name: spaceName.slice(0, 40), events, updatedAt: Date.now() })
     feedWritten = body
   }
+  /** 구글 캘린더로 바로 복사 (src/lib/gcal.ts). 설정이 없거나 실패해도 일정 저장은 그대로 */
+  const syncGoogle = async () => {
+    try {
+      const token = await auth.currentUser?.getIdToken()
+      if (!token) return
+      await fetch('/api/gcal', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+        body: JSON.stringify({ space: spaceId }),
+        keepalive: true,
+      })
+    } catch {
+      // 다음에 일정이 바뀔 때 전체를 다시 맞춘다
+    }
+  }
   /** 일정이 바뀐 뒤: 주소가 있으면 사본을 새로 쓴다 (실패해도 일정 저장은 그대로) */
   const syncFeed = async () => {
+    void syncGoogle()
     try {
       const key = await readFeedKey()
       if (key) await writeFeed(key)
