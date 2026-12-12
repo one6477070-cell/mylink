@@ -135,8 +135,8 @@ html[data-theme='dark'] {
 @media (display-mode: standalone) {
   @supports (-webkit-touch-callout: none) {
     :root {
-      --safe-top: max(env(safe-area-inset-top, 0px), 52px);
-      --safe-bottom: max(env(safe-area-inset-bottom, 0px), 20px);
+      --safe-top: max(env(safe-area-inset-top, 0px), 16px);
+      --safe-bottom: max(env(safe-area-inset-bottom, 0px), 12px);
     }
   }
 }
