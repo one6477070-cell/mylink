@@ -140,6 +140,12 @@ export function createDemoStore(): MapStore {
     async setPushKinds() {},
     async removePushDevice() {},
     async notify() {},
+    async calendarFeed() {
+      return null
+    },
+    async resetCalendarFeed() {
+      return null
+    },
     async saveSettings(_user, s) {
       window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(normalizeSettings(s)))
       settingsListeners.forEach((l) => l())

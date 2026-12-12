@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronLeft, ChevronRight, Clock, LayoutDashboard, MapPin, MessageSquarePlus, MessageSquareText, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarSync, ChevronLeft, ChevronRight, Clock, LayoutDashboard, MapPin, MessageSquarePlus, MessageSquareText, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -10,6 +10,7 @@ import { displayThought } from '@/lib/keyword'
 import type { CalEvent, EventInput, Journal } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { FilterChip } from './bits'
+import { CalendarFeedPanel } from './calendar-feed'
 import { useWs } from './context'
 import { LinkEditor } from './link-editor'
 import { Markdown } from './markdown'
@@ -19,6 +20,7 @@ type Mode = 'month' | 'archive'
 /** 공유 캘린더: 달력(일정과 그날 일지) + 훈련 일지 모아보기 */
 export function CalendarView({ date }: { date?: string }) {
   const [mode, setMode] = useState<Mode>('month')
+  const [feed, setFeed] = useState(false)
   return (
     <div className="thin-scroll h-full overflow-y-auto">
       <div className="px-4 pb-24 pt-6 md:px-10">
@@ -43,8 +45,13 @@ export function CalendarView({ date }: { date?: string }) {
               </button>
             ))}
           </div>
+          <Button type="button" variant="ghost" size="sm" aria-expanded={feed} onClick={() => setFeed(!feed)} className={cn(feed && 'text-accent')}>
+            <CalendarSync className="size-4" strokeWidth={1.75} />
+            구글 캘린더에 넣기
+          </Button>
         </div>
         <p className="mt-1 text-sm text-ink-2">스터디 일정은 모두가 함께 보고, 훈련 일지는 날짜별로 쌓여요.</p>
+        {feed && <CalendarFeedPanel onClose={() => setFeed(false)} />}
         <div className="mt-5">{mode === 'month' ? <Month initial={date} /> : <Archive />}</div>
       </div>
     </div>

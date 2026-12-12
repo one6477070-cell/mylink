@@ -158,6 +158,32 @@ service cloud.firestore {
         allow delete: if isMember(spaceId) && ownedByMe();
       }
 
+      // 구글 캘린더 구독 주소의 열쇠 (src/lib/ical.ts): 멤버만 읽고, 없을 때 멤버가 처음 만들고, 바꾸기는 운영진
+      function validFeedKey() {
+        return request.resource.data.keys().hasOnly(['key'])
+          && request.resource.data.key is string
+          && request.resource.data.key.matches('^[A-Za-z0-9]{32}$');
+      }
+      match /calendar/{docId} {
+        allow read: if isMember(spaceId);
+        allow create: if isMember(spaceId) && docId == 'feed' && validFeedKey();
+        allow update: if isAdmin(spaceId) && docId == 'feed' && validFeedKey();
+        allow delete: if false;
+      }
+
+      // 구독용 일정 사본: 열쇠(문서 id)를 아는 사람은 로그인 없이 이 한 장만 읽는다. 목록 보기는 막는다
+      match /feeds/{key} {
+        allow get: if true;
+        allow list: if false;
+        allow create, update: if isMember(spaceId)
+          && key == get(/databases/$(database)/documents/spaces/$(spaceId)/calendar/feed).data.key
+          && request.resource.data.keys().hasOnly(['name', 'events', 'updatedAt'])
+          && request.resource.data.name is string && request.resource.data.name.size() <= 40
+          && request.resource.data.events is list && request.resource.data.events.size() <= 800
+          && request.resource.data.updatedAt is int;
+        allow delete: if isAdmin(spaceId);
+      }
+
       // 훈련 일지: id = 날짜__uid. 쓰기는 본인만, 읽기는 스터디원 모두
       match /journals/{journalId} {
         allow read: if isMember(spaceId);

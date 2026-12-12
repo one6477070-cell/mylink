@@ -64,6 +64,14 @@ export interface MapStore {
   /** 다른 스터디원에게 알림 보내기 (실패해도 조용히 넘긴다) */
   notify(user: Person, m: PushMessage): Promise<void>
 
+  /**
+   * 구글 캘린더 구독 주소의 열쇠 (팀 모드만, 체험은 null). 없으면 만들고, 구독용 일정 사본을 새로 쓴다.
+   * 일정을 더하거나 고치거나 지우면 사본도 저절로 새로 쓴다 (src/lib/ical.ts)
+   */
+  calendarFeed(user: Person): Promise<string | null>
+  /** 운영진만: 구독 주소를 새로 만든다. 예전 주소는 더 이상 읽히지 않는다 */
+  resetCalendarFeed(user: Person): Promise<string | null>
+
   /** 스터디에서 쓸 내 이름 바꾸기 (처음엔 구글 이름) */
   renameMe(user: Person, name: string): Promise<void>
 

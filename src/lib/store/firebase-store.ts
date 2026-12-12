@@ -36,6 +36,8 @@ import { BODY_MAX, THOUGHT_MAX, cleanKeyword, keywordId, keywordKey, linkId, ord
 import { RELATIONS, toRelation } from '../relations'
 import { journalId } from '../dates'
 import { cleanEvent } from '../events'
+import { FEED_KEY, newFeedKey, toFeedEvents } from '../ical'
+import { todayKey } from '../dates'
 import { cleanFeedback, cleanName, cleanPost, cleanProfile, cleanReply, toPostKind } from '../entries'
 import { displayThought } from '../keyword'
 import { normalizeSettings } from '../settings'
@@ -52,6 +54,8 @@ import { EditConflict, keepRevision, type MapStore } from './types'
  *                     개념 노트는 body(본문)와 updatedBy(마지막으로 고친 사람)를 가진다
  *   links/{id}        연결. id = "작은id__큰id__이은사람uid". rel(관계 종류), from(화살표 시작)
  *   events/{id}       공유 캘린더 일정 { date, start, end, title, place, memo, createdBy, createdAt }
+ *   calendar/feed     구글 캘린더 구독 주소의 열쇠 { key } (멤버만 읽음, 바꾸기는 운영진)
+ *   feeds/{key}       구독용 일정 사본 { name, events, updatedAt } (열쇠를 알면 로그인 없이 읽힘)
  *   journals/{id}     훈련 일지. id = "YYYY-MM-DD__uid" { date, body, createdBy, createdAt, updatedAt }
  *   feedback/{id}     피드백 보관함 { date, to, eventId, body, createdBy, createdAt, updatedAt }
  *   posts/{id}        이야기거리 카드 { kind, title, date, eventId, body, noteId, createdBy, createdAt, updatedAt }
@@ -212,6 +216,8 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
   const memberRef = (uid: string) => doc(db, 'spaces', spaceId, 'members', uid)
   const settingsRef = (uid: string) => doc(db, 'spaces', spaceId, 'settings', uid)
   const pushRef = (id: string) => doc(db, 'spaces', spaceId, 'push', id)
+  const feedKeyRef = doc(db, 'spaces', spaceId, 'calendar', 'feed')
+  const feedRef = (key: string) => doc(db, 'spaces', spaceId, 'feeds', key)
 
   const trashCol = collection(db, 'spaces', spaceId, 'trash')
   const repliesCol = collection(db, 'spaces', spaceId, 'replies')
@@ -224,6 +230,38 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
   let latestFragments: Fragment[] = []
   // 휴지통에 넣을 원래 모습과 되돌릴 때의 확인을 위해 마지막으로 받은 지도
   let latest: Partial<MapData> = {}
+
+  // 구글 캘린더 구독: 열쇠를 아는 이 브라우저가 일정을 바꿀 때마다 사본을 새로 쓴다
+  let feedKey: string | null = null
+  let feedWritten = ''
+  let spaceName: string | null = null
+  const readFeedKey = async (): Promise<string | null> => {
+    if (feedKey) return feedKey
+    const snap = await getDoc(feedKeyRef)
+    const key = snap.exists() ? String(snap.data().key ?? '') : ''
+    feedKey = FEED_KEY.test(key) ? key : null
+    return feedKey
+  }
+  const writeFeed = async (key: string, force = false) => {
+    if (spaceName === null) {
+      const snap = await getDoc(spaceRef).catch(() => null)
+      spaceName = String(snap?.data()?.name ?? '') || '스터디 일정'
+    }
+    const events = toFeedEvents(latest.events ?? [], todayKey())
+    const body = JSON.stringify(events)
+    if (!force && body === feedWritten) return
+    await setDoc(feedRef(key), { name: spaceName.slice(0, 40), events, updatedAt: Date.now() })
+    feedWritten = body
+  }
+  /** 일정이 바뀐 뒤: 주소가 있으면 사본을 새로 쓴다 (실패해도 일정 저장은 그대로) */
+  const syncFeed = async () => {
+    try {
+      const key = await readFeedKey()
+      if (key) await writeFeed(key)
+    } catch {
+      // 구독 사본은 다음 기회에 다시 쓴다
+    }
+  }
 
   /** 지울 문서를 휴지통 문서로 (batch에 함께 넣는다) */
   const trashDoc = (user: Person, kind: TrashKind, label: string, target: { id: string }, links: Link[] = []) => {
@@ -370,6 +408,33 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
     },
     async removePushDevice(_user, id) {
       await deleteDoc(pushRef(id))
+    },
+    async calendarFeed() {
+      let key = await readFeedKey()
+      if (!key) {
+        // 아직 주소가 없으면 처음 연 멤버가 만든다 (규칙: 없을 때만 만들 수 있음)
+        const fresh = newFeedKey()
+        try {
+          await setDoc(feedKeyRef, { key: fresh })
+          feedKey = key = fresh
+        } catch {
+          // 그사이 다른 사람이 먼저 만들었으면 그 주소를 쓴다
+          feedKey = null
+          key = await readFeedKey()
+          if (!key) throw new Error('구독 주소를 만들지 못했어요.')
+        }
+      }
+      await writeFeed(key, true)
+      return key
+    },
+    async resetCalendarFeed() {
+      const old = await readFeedKey()
+      const fresh = newFeedKey()
+      await setDoc(feedKeyRef, { key: fresh })
+      feedKey = fresh
+      await writeFeed(fresh, true)
+      if (old) await deleteDoc(feedRef(old)).catch(() => {})
+      return fresh
     },
     async notify(user, m) {
       try {
@@ -528,16 +593,20 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
     async addEvent(user, input) {
       const ref = doc(eventsCol)
       await setDoc(ref, { ...cleanEvent(input), createdBy: user, createdAt: serverTimestamp() })
+      void syncFeed()
       return ref.id
     },
 
     async updateEvent(_user, id, input) {
       await updateDoc(doc(eventsCol, id), { ...cleanEvent(input) })
+      void syncFeed()
     },
 
     async removeEvent(user, id) {
       const ev = latest.events?.find((e) => e.id === id)
-      return removeWithTrash(user, 'event', eventsCol, ev, ev?.title ?? '')
+      const trashId = await removeWithTrash(user, 'event', eventsCol, ev, ev?.title ?? '')
+      void syncFeed()
+      return trashId
     },
 
     async saveJournal(user, date, raw) {
@@ -661,6 +730,7 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
       }
       batch.delete(ref)
       await batch.commit()
+      if (v.kind === 'event') void syncFeed()
       void user
     },
 
