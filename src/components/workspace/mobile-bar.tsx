@@ -65,7 +65,7 @@ export function MobileBar({ activeKind, onNewNote }: { activeKind: string; onNew
   const inSheet = scroll ? [] : items.slice(MORE_FIRST)
 
   const dotOf = (id: string) =>
-    id === 'feedback' ? n.feedback : id === 'board' ? n.board : id === 'activity' ? n.total : id === 'calendar' ? n.calendar + n.journals : 0
+    id === 'feedback' ? n.feedback : id === 'board' ? n.board : id === 'activity' ? n.total : id === 'manual' ? n.manual : id === 'calendar' ? n.calendar + n.journals : 0
   const activeOf = (id: string) => (id === 'find' || id === 'new-note' || id === 'settings' ? false : activeKind === id)
   const run = (id: string) => {
     setSheet(null)

@@ -12,6 +12,7 @@ const LABEL: Record<Section, string> = {
   feedback: '피드백',
   board: '이야기거리',
   calendar: '일정',
+  manual: '매뉴얼',
 }
 
 const WEEK = 7 * 24 * 60 * 60 * 1000

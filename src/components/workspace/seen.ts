@@ -11,8 +11,8 @@ import type { TabInput } from './context'
  * '마지막으로 본 뒤 새로 생긴 것'. 칸마다 마지막으로 연 때를 이 브라우저에만 기억한다
  * (보는 사람의 화면 기록이라 저장소에 넣지 않는다. 서버 없이 지도에서 계산해서 무료 요금제로 된다)
  */
-export type Section = 'notes' | 'journals' | 'feedback' | 'board' | 'calendar'
-export const SECTIONS: Section[] = ['notes', 'journals', 'feedback', 'board', 'calendar']
+export type Section = 'notes' | 'journals' | 'feedback' | 'board' | 'calendar' | 'manual'
+export const SECTIONS: Section[] = ['notes', 'journals', 'feedback', 'board', 'calendar', 'manual']
 export type Seen = Record<Section, number>
 
 const key = (uid: string) => `yeongyeol-jido:seen:v1:${uid}`
@@ -101,6 +101,11 @@ export function newsSince(model: MapModel, me: string, after: Seen | ((s: Sectio
     const title = r.target === 'post' ? (model.postById.get(r.targetId)?.title ?? '') : '피드백'
     out.push({ section, at: r.createdAt, who: r.createdBy, what: '답글', title: `${title}: ${r.body}`.slice(0, 60), open: r.target === 'post' ? { kind: 'board' } : { kind: 'feedback' } })
   }
+  const m = model.manual
+  if (m?.updatedBy && other(m.updatedBy) && m.updatedAt > t('manual')) {
+    const seenBody = lastSeenManual(me)
+    out.push({ section: 'manual', at: m.updatedAt, who: m.updatedBy, what: '고친 매뉴얼', title: seenBody === null ? '스터디 매뉴얼' : changeSummary(seenBody, m.body), open: { kind: 'manual' } })
+  }
   for (const e of model.events) {
     if (other(e.createdBy) && e.createdAt > t('calendar')) {
       out.push({ section: 'calendar', at: e.createdAt, who: e.createdBy, what: '새 일정', title: `${e.date.slice(5).replace('-', '.')} ${e.title}`, open: { kind: 'calendar' } })
@@ -116,3 +121,70 @@ export function newCounts(items: NewItemLike[]): Record<Section, number> {
   return c
 }
 type NewItemLike = { section: Section }
+
+/*
+ * 매뉴얼 고친 곳: 이 사람이 마지막으로 본 매뉴얼 글을 이 브라우저에 두고, 지금 글과 줄 단위로 견준다.
+ * (서버 없이, 보는 사람마다 '내가 본 뒤 바뀐 곳'을 보여 준다)
+ */
+const manualKey = (uid: string) => `yeongyeol-jido:manual-seen:v1:${uid}`
+
+export function lastSeenManual(uid: string): string | null {
+  try {
+    return window.localStorage.getItem(manualKey(uid))
+  } catch {
+    return null
+  }
+}
+
+export function rememberManual(uid: string, body: string) {
+  try {
+    window.localStorage.setItem(manualKey(uid), body)
+  } catch {
+    // 저장 공간이 막혀도 화면은 그대로
+  }
+}
+
+export type DiffLine = { op: 'same' | 'add' | 'del'; text: string }
+
+/** 줄 단위 비교 (가장 긴 공통 부분). 매뉴얼은 짧아서 이걸로 충분하다 */
+export function diffLines(before: string, after: string): DiffLine[] {
+  const a = before.replace(/\r/g, '').split('\n')
+  const b = after.replace(/\r/g, '').split('\n')
+  if (a.length * b.length > 1_000_000) return [...a.map((text) => ({ op: 'del' as const, text })), ...b.map((text) => ({ op: 'add' as const, text }))]
+  const n = a.length
+  const m = b.length
+  const L: number[][] = Array.from({ length: n + 1 }, () => new Array<number>(m + 1).fill(0))
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = a[i] === b[j] ? L[i + 1][j + 1] + 1 : Math.max(L[i + 1][j], L[i][j + 1])
+  const out: DiffLine[] = []
+  let i = 0
+  let j = 0
+  while (i < n && j < m) {
+    if (a[i] === b[j]) {
+      out.push({ op: 'same', text: a[i] })
+      i++
+      j++
+    } else if (L[i + 1][j] >= L[i][j + 1]) out.push({ op: 'del', text: a[i++] })
+    else out.push({ op: 'add', text: b[j++] })
+  }
+  while (i < n) out.push({ op: 'del', text: a[i++] })
+  while (j < m) out.push({ op: 'add', text: b[j++] })
+  return out
+}
+
+/** '## 출석 외 2곳 · 3줄 더함, 1줄 뺌' 같은 한 줄 요약 */
+export function changeSummary(before: string, after: string): string {
+  const d = diffLines(before, after)
+  const added = d.filter((x) => x.op === 'add' && x.text.trim()).length
+  const removed = d.filter((x) => x.op === 'del' && x.text.trim()).length
+  // 바뀐 줄이 속한 제목들
+  const heads: string[] = []
+  let head = '맨 위'
+  for (const x of d) {
+    const h = /^#{1,6}\s+(.*)$/.exec(x.text)
+    if (h && x.op !== 'del') head = h[1].trim()
+    if (x.op !== 'same' && x.text.trim() && !heads.includes(head)) heads.push(head)
+  }
+  const where = heads.length === 0 ? '' : heads.length === 1 ? `‘${heads[0]}’` : `‘${heads[0]}’ 외 ${heads.length - 1}곳`
+  const count = [added && `${added}줄 더함`, removed && `${removed}줄 뺌`].filter(Boolean).join(', ')
+  return [where, count].filter(Boolean).join(' · ') || '띄어쓰기·빈 줄만 바뀜'
+}

@@ -61,7 +61,7 @@ import { NameDialog, WelcomeDialog, isWelcomed } from './welcome'
 import { MembersDialog } from './members-dialog'
 import { MobileBar } from './mobile-bar'
 import { OfflineNotice } from './offline'
-import { SECTIONS, newsSince, useSeen, type Section } from './seen'
+import { SECTIONS, lastSeenManual, newsSince, rememberManual, useSeen, type Section } from './seen'
 import { useAccountSettings, useApplySettings } from './settings-hook'
 import { SettingsDialog } from './settings-dialog'
 import { CommandPalette } from './command-palette'
@@ -93,6 +93,7 @@ function sectionsOf(kind: Tab['kind']): Section[] {
   if (kind === 'feedback') return ['feedback']
   if (kind === 'board') return ['board']
   if (kind === 'calendar') return ['calendar', 'journals']
+  if (kind === 'manual') return ['manual']
   if (kind === 'activity') return SECTIONS
   return []
 }
@@ -171,6 +172,11 @@ export function Workspace({
   const [feedbackPreset, setFeedbackPreset] = useState<FeedbackPreset | null>(null)
   const { seen, since, mark } = useSeen(user.uid)
   const news = useMemo(() => newsSince(model, user.uid, seen), [model, user.uid, seen])
+  // 매뉴얼을 처음 받은 때의 글을 기준으로 둔다 (그 뒤 남이 고치면 '바뀐 곳'을 견줄 수 있게)
+  const manualBody = model.manual?.body
+  useEffect(() => {
+    if (manualBody !== undefined && lastSeenManual(user.uid) === null) rememberManual(user.uid, manualBody)
+  }, [user.uid, manualBody])
   // 처음 들어온 사람에게 이름과 첫걸음 안내 (팀 모드, 이 브라우저에서 한 번)
   const [welcome, setWelcome] = useState(() => store.mode === 'team' && !isWelcomed(user.uid))
   const [nameOpen, setNameOpen] = useState(false)

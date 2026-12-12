@@ -1,7 +1,7 @@
 'use client'
 
-import { BookOpen, Lock, LockOpen, Pencil } from 'lucide-react'
-import { useState } from 'react'
+import { BookOpen, Lock, LockOpen, Pencil, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { MANUAL_TEMPLATE } from '@/lib/entries'
 import { BODY_MAX } from '@/lib/keyword'
@@ -12,12 +12,25 @@ import { LinkEditor } from './link-editor'
 import { Markdown, toggleTaskLine } from './markdown'
 import { RevisionsButton } from './revisions'
 import { saveStateText, useAutosave } from './autosave'
+import { diffLines, lastSeenManual, rememberManual, type DiffLine } from './seen'
 
 /** 스터디 매뉴얼: 스터디에 한 편. 누구나 고치고, 마지막으로 고친 사람이 남는다 */
 export function ManualView() {
   const ws = useWs()
   const manual = ws.model.manual
   const [editing, setEditing] = useState(false)
+  // 지난번 본 뒤 다른 사람이 고친 곳 (이번에 열었을 때 한 번 정한다)
+  const [changes, setChanges] = useState<{ lines: DiffLine[]; by: string; at: number } | null>(() => {
+    const before = lastSeenManual(ws.user.uid)
+    if (before === null || !manual?.updatedBy || manual.updatedBy.uid === ws.user.uid || before === manual.body) return null
+    const lines = diffLines(before, manual.body)
+    return lines.some((l) => l.op !== 'same' && l.text.trim()) ? { lines, by: manual.updatedBy.name, at: manual.updatedAt } : null
+  })
+  // 지금 보이는 매뉴얼을 '본 것'으로 적는다 (다음에 열 때 견줄 기준)
+  const seenBody = manual?.body
+  useEffect(() => {
+    if (seenBody !== undefined) rememberManual(ws.user.uid, seenBody)
+  }, [ws.user.uid, seenBody])
   const [draft, setDraft] = useState('')
   const [base, setBase] = useState<number | undefined>(undefined)
   // 내가 고치는 동안 다른 사람이 저장했는지
@@ -83,6 +96,8 @@ export function ManualView() {
           </p>
         )}
 
+        {changes && !editing && <ManualChanges changes={changes} onClose={() => setChanges(null)} />}
+
         <div className="mt-6">
           {editing ? (
             <>
@@ -147,5 +162,40 @@ export function ManualView() {
         </div>
       </div>
     </div>
+  )
+}
+
+/** 지난번 본 뒤 바뀐 줄만 보여 준다. 더한 줄은 강조 바탕, 뺀 줄은 줄을 그어 흐리게 (색 대신 기호 +/−도 함께) */
+function ManualChanges({ changes, onClose }: { changes: { lines: DiffLine[]; by: string; at: number }; onClose: () => void }) {
+  const shown: (DiffLine & { head: string })[] = []
+  let head = ''
+  for (const l of changes.lines) {
+    const h = /^#{1,6}\s+(.*)$/.exec(l.text)
+    if (h && l.op !== 'del') head = h[1].trim()
+    if (l.op !== 'same' && l.text.trim()) shown.push({ ...l, head })
+  }
+  const MAX = 40
+  return (
+    <section aria-label="지난번 본 뒤 바뀐 곳" className="mt-4 rounded-lg border border-line bg-raised p-3">
+      <div className="flex items-start gap-2">
+        <p className="flex-1 text-sm text-ink">
+          <span className="font-semibold">지난번 보신 뒤 바뀐 곳</span>
+          <span className="text-ink-2"> · {changes.by}님 · {formatWhen(changes.at)}</span>
+        </p>
+        <button type="button" onClick={onClose} aria-label="바뀐 곳 닫기" className="grid size-7 place-items-center rounded-md text-ink-2 hover:bg-hover">
+          <X className="size-4" strokeWidth={1.75} />
+        </button>
+      </div>
+      <ul className="mt-2 space-y-0.5 text-[13.5px] leading-relaxed">
+        {shown.slice(0, MAX).map((l, i) => (
+          <li key={i} className={l.op === 'add' ? 'rounded bg-accent-soft px-2 text-ink' : 'px-2 text-ink-3 line-through'}>
+            <span aria-label={l.op === 'add' ? '더함' : '뺌'} className="mr-1.5 inline-block w-3 font-semibold no-underline">{l.op === 'add' ? '+' : '−'}</span>
+            {l.head && (i === 0 || shown[i - 1].head !== l.head) && <span className="mr-1.5 text-xs text-ink-2 no-underline">[{l.head}]</span>}
+            {l.text}
+          </li>
+        ))}
+      </ul>
+      {shown.length > MAX && <p className="mt-1 px-2 text-xs text-ink-3">그 밖에 {shown.length - MAX}줄이 더 바뀌었어요. 전체는 ‘고친 기록’에서 봐요.</p>}
+    </section>
   )
 }

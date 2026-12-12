@@ -36,7 +36,7 @@
 - 피드백은 일지 안에 섞지 않는다. 일지·일정에는 수와 링크만 두고, 읽고 쓰는 곳은 보관함.
 - 배우 페이지는 자유 형식(틀 없음). 양식은 사용자가 필요하면 나중에 더한다.
 - 긴 글(노트 본문·일지·배우 페이지·매뉴얼)은 쓰는 대로 저장한다 (`workspace/autosave.ts`). 쓴 글을 버리는 버튼은 두지 않는다 (사용자 제보: 글이 사라져요).
-- '새' 표시는 강조색 작은 글자 하나로만. 본 때는 보는 사람의 기록이라 localStorage에만 (`workspace/seen.ts`).
+- '새' 표시는 강조색 작은 글자 하나로만. 본 때는 보는 사람의 기록이라 localStorage에만 (`workspace/seen.ts`). 매뉴얼은 남이 고치면 새 소식·아이콘 점으로 알리고, 내가 마지막으로 본 글을 이 브라우저에 두고 줄 단위로 견줘 '지난번 보신 뒤 바뀐 곳'을 보여 준다 (사용자 요청 2026-12-13).
 - 마크다운 (사용자 결정, 2026-12-13): 읽을 때는 노션처럼(`workspace/markdown.tsx`, `.prose-note`), 링크·태그는 옵시디언처럼. 저장은 늘 마크다운 글자 그대로. 고칠 때는 화면 설정 `livePreview`(기본 켬)에 따라 바로 보기(`workspace/live-editor.tsx`, CodeMirror 6, 쓰는 줄만 글자 표시) 또는 글자 그대로(`workspace/source-editor.tsx`). 둘 다 `workspace/editor-commands.ts`의 [[ · # · / 메뉴와 휴대폰 도구 줄(`editor-toolbar.tsx`)을 같이 쓴다. 콜아웃 쓰기 도구는 빼 둠(읽기만 인용으로).
 - 노트 제목 바꾸기는 id를 그대로 두고 예전 이름을 `aliases`에 남긴다. `[[제목]]`을 id로 바꿀 때는 늘 `model.idOf`를 쓴다 (`keywordId`를 바로 쓰면 예전 이름 링크가 끊긴다).
 - 휴대폰(767px 이하)은 리본·상태 줄 대신 아래 탭 줄 (`workspace/mobile-bar.tsx`). 기본은 옆으로 밀기, '더 보기' 방식·칸 순서·숨기기는 계정별 화면 설정(`mobileStyle/mobileOrder/mobileHidden`, 사용자 요청 2026-12-12). 홈 화면 앱에서 가려지지 않게 위·아래 여백은 `--safe-top/--safe-bottom`(globals.css, 아이폰 홈 화면 앱은 최소 16px/12px, 사용자가 52/20은 너무 넓다고 함)을 쓴다.

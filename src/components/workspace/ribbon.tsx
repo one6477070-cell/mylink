@@ -74,7 +74,7 @@ export function RibbonButton({
 /** 칸마다 새것 수 */
 export function useNewCounts() {
   const ws = useWs()
-  const c = { notes: 0, journals: 0, feedback: 0, board: 0, calendar: 0 }
+  const c = { notes: 0, journals: 0, feedback: 0, board: 0, calendar: 0, manual: 0 }
   for (const i of ws.news) c[i.section] += 1
   return { ...c, total: ws.news.length }
 }
@@ -122,7 +122,7 @@ export function Ribbon({ activeKind, onNewNote }: { activeKind: string; onNewNot
       case 'feedback': return { active: activeKind === 'feedback', dot: n.feedback, onClick: () => ws.open({ kind: 'feedback' }) }
       case 'board': return { active: activeKind === 'board', dot: n.board, onClick: () => ws.open({ kind: 'board' }) }
       case 'calendar': return { active: activeKind === 'calendar', dot: n.calendar + n.journals, onClick: () => ws.open({ kind: 'calendar' }) }
-      case 'manual': return { active: activeKind === 'manual', onClick: () => ws.open({ kind: 'manual' }) }
+      case 'manual': return { active: activeKind === 'manual', dot: n.manual, onClick: () => ws.open({ kind: 'manual' }) }
       case 'activity': return { active: activeKind === 'activity', dot: n.total, count: true, onClick: () => ws.open({ kind: 'activity' }) }
       case 'find': return { label: findKey ? `찾기 (${findKey})` : '찾기', onClick: ws.openQuick }
       case 'new-note': return { onClick: onNewNote }
