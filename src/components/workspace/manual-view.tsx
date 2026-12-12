@@ -243,7 +243,7 @@ function ManualChanges({ changes, onGo, onDone }: { changes: Changes; onGo: (lin
   return (
     <section aria-label="바뀐 곳" className="mt-4 rounded-lg border border-line bg-raised p-3">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="flex-1 text-sm text-ink">
+        <p className="min-w-0 flex-[1_1_14rem] text-sm text-ink">
           <span className="font-semibold">{others ? '지난번 읽은 뒤 바뀐 곳' : '내가 고친 곳'}</span>
           <span className="text-ink-2">
             {' '}· {changes.by === '나' ? '내가' : `${changes.by}님`} · {formatWhen(changes.when)} · {shown.length}줄
@@ -269,11 +269,11 @@ function ManualChanges({ changes, onGo, onDone }: { changes: Changes; onGo: (lin
               type="button"
               onClick={() => onGo(l.at)}
               title="본문의 이 자리로 가기"
-              className={cn('block w-full rounded px-2 text-left hover:ring-1 hover:ring-line-strong', l.op === 'add' ? 'bg-accent-soft text-ink' : 'text-ink-3 line-through')}
+              className={cn('block w-full rounded px-2 text-left hover:ring-1 hover:ring-line-strong', l.op === 'add' ? 'bg-accent-soft text-ink' : 'text-ink-3')}
             >
-              <span aria-label={l.op === 'add' ? '더함' : '뺌'} className="mr-1.5 inline-block w-3 font-semibold">{l.op === 'add' ? '+' : '−'}</span>
+              <span aria-label={l.op === 'add' ? '더함' : '뺌'} className="mr-1.5 inline-block w-3 text-center font-semibold">{l.op === 'add' ? '+' : '−'}</span>
               {l.head && (i === 0 || shown[i - 1].head !== l.head) && <span className="mr-1.5 text-xs text-ink-2">[{l.head}]</span>}
-              {l.text}
+              <span className={cn(l.op === 'del' && 'line-through')}>{l.text}</span>
             </button>
           </li>
         ))}

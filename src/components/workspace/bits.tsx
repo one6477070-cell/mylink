@@ -47,7 +47,8 @@ export function PersonName({ person, className }: { person: Person; className?: 
 export function ViewHeader({ title, desc, children }: { title: string; desc: string; children?: ReactNode }) {
   return (
     <header className="flex flex-wrap items-end gap-3">
-      <div className="min-w-0 flex-1">
+      {/* 버튼이 많아도 제목이 좁아지지 않게: 16rem보다 좁아지면 버튼이 아랫줄로 내려간다 */}
+      <div className="min-w-0 flex-[1_1_16rem]">
         <h1 className="text-[26px] font-bold leading-tight text-ink">{title}</h1>
         <p className="mt-1 text-sm text-ink-2">{desc}</p>
       </div>
