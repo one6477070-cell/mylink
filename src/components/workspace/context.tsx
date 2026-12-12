@@ -16,7 +16,7 @@ export type Tab =
   | { key: string; kind: 'journal'; date: string; uid: string }
   | { key: 'feedback'; kind: 'feedback'; uid: string | null }
   | { key: 'board'; kind: 'board' }
-  | { key: 'manual'; kind: 'manual' }
+  | { key: 'manual'; kind: 'manual'; jump?: number }
   | { key: string; kind: 'actor'; uid: string }
   | { key: 'activity'; kind: 'activity' }
   | { key: string; kind: 'tag'; tag: string }
@@ -31,7 +31,8 @@ export type TabInput =
   /** 피드백 보관함. uid를 주면 그 사람에게 온 피드백으로 걸러 연다 */
   | { kind: 'feedback'; uid?: string | null }
   | { kind: 'board' }
-  | { kind: 'manual' }
+  /** jump: 연 때(ms). 있으면 바뀐 곳으로 바로 내려간다 (새 소식에서) */
+  | { kind: 'manual'; jump?: number }
   | { kind: 'actor'; uid: string }
   /** 새 소식: 마지막으로 본 뒤 다른 사람이 한 것 */
   | { kind: 'activity' }
@@ -90,6 +91,8 @@ export type Workspace = {
   news: NewsItem[]
   /** 칸을 이번에 열기 직전에 마지막으로 본 때: 칸 안의 '새' 표시 기준 */
   since: Seen
+  /** 칸을 봤다고 적는다 (매뉴얼은 '다 읽었어요'를 눌렀을 때) */
+  markSeen: (sections: (keyof Seen)[]) => void
   /** 이름 바꾸기 창 열기 */
   openName: () => void
   /** 멤버 관리 창 열기 */

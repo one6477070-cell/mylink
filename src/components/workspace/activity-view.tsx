@@ -28,7 +28,7 @@ export function ActivityView() {
   const [weekAgo] = useState(() => Date.now() - WEEK)
   const all = newsSince(ws.model, ws.user.uid, (s) => Math.min(ws.since[s], weekAgo))
   const list = only ? all.filter((i) => i.section === only) : all
-  const fresh = (i: (typeof all)[number]) => i.at > ws.since[i.section]
+  const fresh = (i: (typeof all)[number]) => i.who.uid !== ws.user.uid && i.at > ws.since[i.section]
   const freshCount = all.filter(fresh).length
 
   return (
@@ -55,7 +55,7 @@ export function ActivityView() {
         <ul className="mt-4 divide-y divide-line rounded-lg border border-line bg-raised">
           {list.map((i, n) => (
             <li key={`${i.section}-${i.at}-${n}`}>
-              <button type="button" onClick={() => ws.open(i.open)} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-hover">
+              <button type="button" onClick={() => ws.open(i.open.kind === 'manual' ? { kind: 'manual', jump: Date.now() } : i.open)} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-hover">
                 <span className="w-16 shrink-0 pt-0.5 text-xs text-ink-3">{LABEL[i.section]}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-ink-2">

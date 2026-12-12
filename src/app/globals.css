@@ -188,6 +188,11 @@ html[data-theme='dark'] {
 .prose-note s { color: var(--text-2); }
 .prose-note mark { background: var(--mark); color: inherit; padding: 0 0.15em; border-radius: 3px; }
 
+/* 매뉴얼에서 지난번 본 뒤 바뀐 곳 */
+.prose-note .md-changed { background: var(--accent-soft); border-radius: 4px; box-shadow: 0 0 0 0.3em var(--accent-soft); scroll-margin-top: 5rem; }
+.prose-note .md-flash { animation: md-flash 1.4s ease-out; }
+@keyframes md-flash { 0% { box-shadow: 0 0 0 0.3em var(--accent); } 100% { box-shadow: 0 0 0 0.3em var(--accent-soft); } }
+
 /* 작은 칸 안의 글 (일정 메모) */
 .prose-compact { font-size: 13.5px; line-height: 1.6; }
 .prose-compact p { margin: 0.15em 0; }

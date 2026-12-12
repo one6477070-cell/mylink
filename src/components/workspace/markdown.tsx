@@ -21,11 +21,13 @@ type Props = {
   onTag?: (tag: string) => void
   /** 체크 목록을 눌렀을 때: 본문의 몇 번째 줄(0부터)인지와 바뀔 값. 없으면 눌러도 바뀌지 않는다 */
   onToggleTask?: (line: number, checked: boolean) => void
+  /** 바뀐 줄(0부터): 그 줄이 든 블록을 옅게 칠한다 (매뉴얼 '바뀐 곳') */
+  changed?: Set<number>
 }
 
 type Item = { depth: number; text: string; checked: boolean | null; line: number }
 
-type Block =
+type Block = (
   | { type: 'h'; level: number; text: string }
   | { type: 'hr' }
   | { type: 'quote'; title: string | null; lines: string[] }
@@ -33,6 +35,7 @@ type Block =
   | { type: 'code'; lang: string; text: string }
   | { type: 'table'; head: string[]; align: ('left' | 'center' | 'right' | null)[]; rows: string[][] }
   | { type: 'p'; lines: string[] }
+) & { at?: number }
 
 const LIST = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/
 const FENCE = /^\s*(```|~~~)\s*([\w+-]*)\s*$/
@@ -46,12 +49,17 @@ function parseBlocks(text: string): Block[] {
   const blocks: Block[] = []
   const lines = text.replace(/\r/g, '').split('\n')
   let i = 0
+  // 블록마다 시작 줄을 적는다 (바뀐 줄로 가기·칠하기)
+  let marked = 0
+  let start = 0
   while (i < lines.length) {
+    for (; marked < blocks.length; marked++) blocks[marked].at = start
     const line = lines[i]
     if (!line.trim()) {
       i++
       continue
     }
+    start = i
     const fence = line.match(FENCE)
     if (fence) {
       const body: string[] = []
@@ -126,6 +134,7 @@ function parseBlocks(text: string): Block[] {
     }
     blocks.push({ type: 'p', lines: p })
   }
+  for (; marked < blocks.length; marked++) blocks[marked].at = start
   return blocks
 }
 
@@ -283,6 +292,16 @@ export function Markdown(props: Props) {
       } else meta.push({ h: -1, hidden: hideBelow !== null })
     }
   }
+  // 블록이 덮는 줄: 시작 줄부터 다음 블록 앞까지
+  const ch = props.changed
+  const touched = (i: number) => {
+    if (!ch || ch.size === 0) return false
+    const from = blocks[i].at ?? 0
+    const to = (blocks[i + 1]?.at ?? Number.MAX_SAFE_INTEGER) - 1
+    for (const n of ch) if (n >= from && n <= to) return true
+    return false
+  }
+  const mark = (i: number) => ({ 'data-line': blocks[i].at, className: touched(i) ? 'md-changed' : undefined })
   return (
     <div className="prose-note">
       {blocks.map((b, i) => {
@@ -291,7 +310,7 @@ export function Markdown(props: Props) {
           const Tag = `h${Math.min(b.level, 4)}` as 'h1' | 'h2' | 'h3' | 'h4'
           const isFolded = folded.has(i)
           return (
-            <Tag key={i} data-h={meta[i].h} className="group/h relative scroll-mt-4">
+            <Tag key={i} data-h={meta[i].h} data-line={b.at} className={cn('group/h relative scroll-mt-4', touched(i) && 'md-changed')}>
               <button
                 type="button"
                 aria-label={isFolded ? '펼치기' : '접기'}
@@ -316,17 +335,17 @@ export function Markdown(props: Props) {
             </Tag>
           )
         }
-        if (b.type === 'hr') return <hr key={i} />
+        if (b.type === 'hr') return <hr key={i} {...mark(i)} />
         if (b.type === 'code') {
           return (
-            <pre key={i} className="code-block">
+            <pre key={i} data-line={b.at} className={cn('code-block', touched(i) && 'md-changed')}>
               <code>{b.text}</code>
             </pre>
           )
         }
         if (b.type === 'table') {
           return (
-            <div key={i} className="table-wrap thin-scroll">
+            <div key={i} data-line={b.at} className={cn('table-wrap thin-scroll', touched(i) && 'md-changed')}>
               <table>
                 <thead>
                   <tr>
@@ -354,7 +373,7 @@ export function Markdown(props: Props) {
         }
         if (b.type === 'quote') {
           return (
-            <blockquote key={i}>
+            <blockquote key={i} {...mark(i)}>
               {b.title && <p className="font-semibold text-ink">{inline(b.title)}</p>}
               {b.lines.map((l, j) => (
                 <F key={j}>
@@ -368,12 +387,13 @@ export function Markdown(props: Props) {
         if (b.type === 'list') {
           const List = b.ordered ? 'ol' : 'ul'
           return (
-            <List key={i}>
+            <List key={i} data-line={b.at}>
               {b.items.map((it, j) => (
                 <li
                   key={j}
+                  data-line={it.line}
                   style={it.depth ? { marginLeft: `${it.depth * 1.3}em` } : undefined}
-                  className={cn(it.checked !== null && 'task list-none -ml-5', it.checked && 'task-done')}
+                  className={cn(it.checked !== null && 'task list-none -ml-5', it.checked && 'task-done', ch?.has(it.line) && 'md-changed')}
                 >
                   {it.checked !== null && (
                     <input
@@ -392,7 +412,7 @@ export function Markdown(props: Props) {
           )
         }
         return (
-          <p key={i}>
+          <p key={i} {...mark(i)}>
             {b.lines.map((l, j) => (
               <F key={j}>
                 {j > 0 && <br />}

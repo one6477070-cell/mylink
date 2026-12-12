@@ -81,7 +81,7 @@ function toTab(t: TabInput): Tab {
   if (t.kind === 'calendar') return { key: 'calendar', kind: 'calendar', date: t.date }
   if (t.kind === 'feedback') return { key: 'feedback', kind: 'feedback', uid: t.uid ?? null }
   if (t.kind === 'board') return { key: 'board', kind: 'board' }
-  if (t.kind === 'manual') return { key: 'manual', kind: 'manual' }
+  if (t.kind === 'manual') return { key: 'manual', kind: 'manual', jump: t.jump }
   if (t.kind === 'actor') return { key, kind: 'actor', uid: t.uid }
   if (t.kind === 'activity') return { key: 'activity', kind: 'activity' }
   if (t.kind === 'tag') return { key, kind: 'tag', tag: t.tag }
@@ -93,7 +93,6 @@ function sectionsOf(kind: Tab['kind']): Section[] {
   if (kind === 'feedback') return ['feedback']
   if (kind === 'board') return ['board']
   if (kind === 'calendar') return ['calendar', 'journals']
-  if (kind === 'manual') return ['manual']
   if (kind === 'activity') return SECTIONS
   return []
 }
@@ -171,7 +170,8 @@ export function Workspace({
   const [toast, setToast] = useState<Toast | null>(null)
   const [feedbackPreset, setFeedbackPreset] = useState<FeedbackPreset | null>(null)
   const { seen, since, mark } = useSeen(user.uid)
-  const news = useMemo(() => newsSince(model, user.uid, seen), [model, user.uid, seen])
+  // 아이콘 점·'새' 수는 남이 한 것만 (내가 고친 매뉴얼은 새 소식 목록에만)
+  const news = useMemo(() => newsSince(model, user.uid, seen).filter((i) => i.who.uid !== user.uid), [model, user.uid, seen])
   // 매뉴얼을 처음 받은 때의 글을 기준으로 둔다 (그 뒤 남이 고치면 '바뀐 곳'을 견줄 수 있게)
   const manualBody = model.manual?.body
   useEffect(() => {
@@ -456,6 +456,7 @@ export function Workspace({
     loadAll: onLoadAll ?? null,
     news,
     since,
+    markSeen: mark,
     openName: () => setNameOpen(true),
     openMembers: () => setMembersOpen(true),
     settings,
@@ -522,7 +523,7 @@ export function Workspace({
               {active.kind === 'journal' && <div className="absolute inset-0"><JournalView date={active.date} uid={active.uid} /></div>}
               {active.kind === 'feedback' && <div className="absolute inset-0"><FeedbackView uid={active.uid} /></div>}
               {active.kind === 'board' && <div className="absolute inset-0"><BoardView /></div>}
-              {active.kind === 'manual' && <div className="absolute inset-0"><ManualView /></div>}
+              {active.kind === 'manual' && <div className="absolute inset-0"><ManualView key={active.jump ?? 0} jump={active.jump} /></div>}
               {active.kind === 'actor' && <div className="absolute inset-0"><ActorView key={active.uid} uid={active.uid} /></div>}
               {active.kind === 'activity' && <div className="absolute inset-0"><ActivityView /></div>}
               {active.kind === 'tag' && <div className="absolute inset-0"><TagView key={active.tag} tag={active.tag} /></div>}

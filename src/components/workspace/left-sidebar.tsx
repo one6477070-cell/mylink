@@ -300,16 +300,17 @@ function LocalGraph({
           가까운 연결
         </button>
         {open && (
-          <div role="group" aria-label="몇 단계까지" className="flex rounded-md border border-line bg-raised p-0.5 text-[11px]">
+          <div role="group" aria-label="어디까지 볼까요" className="flex shrink-0 rounded-md border border-line bg-raised p-0.5 text-[11px]">
             {([1, 2] as const).map((d) => (
               <button
                 key={d}
                 type="button"
                 aria-pressed={depth === d}
                 onClick={() => onDepth(d)}
-                className={cn('rounded px-1.5 py-0.5', depth === d ? 'bg-accent-soft font-semibold text-accent' : 'text-ink-3 hover:text-ink')}
+                title={d === 1 ? '이 노트와 바로 이어진 노트만' : '이어진 노트에 이어진 노트까지'}
+                className={cn('whitespace-nowrap rounded px-1.5 py-0.5', depth === d ? 'bg-accent-soft font-semibold text-accent' : 'text-ink-3 hover:text-ink')}
               >
-                {d}단계
+                {d === 1 ? '바로 이어진' : '한 다리 건너'}
               </button>
             ))}
           </div>

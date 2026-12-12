@@ -1,36 +1,78 @@
 'use client'
 
-import { BookOpen, Lock, LockOpen, Pencil, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowDown, BookOpen, CheckCheck, Lock, LockOpen, Pencil, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { MANUAL_TEMPLATE } from '@/lib/entries'
 import { BODY_MAX } from '@/lib/keyword'
 import { formatWhen } from '@/lib/misc'
+import { cn } from '@/lib/utils'
 import { PersonName, ViewHeader } from './bits'
 import { useWs } from './context'
 import { LinkEditor } from './link-editor'
 import { Markdown, toggleTaskLine } from './markdown'
 import { RevisionsButton } from './revisions'
 import { saveStateText, useAutosave } from './autosave'
-import { changeSummary, diffLines, lastSeenManual, rememberManual, type DiffLine } from './seen'
+import { changeSummary, changedLines, diffLines, lastSeenManual, myLastChange, rememberManual, rememberMyChange, type DiffLine } from './seen'
 
 /** 스터디 매뉴얼: 스터디에 한 편. 누구나 고치고, 마지막으로 고친 사람이 남는다 */
-export function ManualView() {
+export function ManualView({ jump }: { jump?: number }) {
   const ws = useWs()
+  const me = ws.user.uid
   const manual = ws.model.manual
+  const body = manual?.body ?? ''
   const [editing, setEditing] = useState(false)
-  // 지난번 본 뒤 다른 사람이 고친 곳 (이번에 열었을 때 한 번 정한다)
-  const [changes, setChanges] = useState<{ lines: DiffLine[]; by: string; at: number } | null>(() => {
-    const before = lastSeenManual(ws.user.uid)
-    if (before === null || !manual?.updatedBy || manual.updatedBy.uid === ws.user.uid || before === manual.body) return null
-    const lines = diffLines(before, manual.body)
-    return lines.some((l) => l.op !== 'same' && l.text.trim()) ? { lines, by: manual.updatedBy.name, at: manual.updatedAt } : null
-  })
-  // 지금 보이는 매뉴얼을 '본 것'으로 적는다 (다음에 열 때 견줄 기준)
-  const seenBody = manual?.body
+  /*
+   * 바뀐 곳 (사용자 요청 2026-12-13: 바뀐 부분은 모두 읽고 공유해야 한다).
+   * 남이 고친 것: 내가 '다 읽었어요'를 누른 때의 글과 견준다. 누를 때까지 칠해 두고 새 소식 점도 남는다.
+   * 내가 고친 것: 고치기 전과 뒤를 견줘 보여 준다 (닫을 수 있다).
+   */
+  const [seenBody, setSeenBody] = useState(() => lastSeenManual(me))
+  const [mine, setMine] = useState(() => myLastChange(me))
+  const [hideMine, setHideMine] = useState(false)
+  const changes = useMemo((): Changes | null => {
+    if (!manual?.updatedBy) return null
+    if (seenBody !== null && seenBody !== body) {
+      const lines = diffLines(seenBody, body)
+      if (lines.some((l) => l.op !== 'same' && l.text.trim()))
+        return { kind: 'others', lines, at: changedLines(seenBody, body), by: manual.updatedBy.uid === me ? '나' : manual.updatedBy.name, when: manual.updatedAt }
+    }
+    if (mine && mine.after === body && !hideMine) {
+      return { kind: 'mine', lines: diffLines(mine.before, mine.after), at: changedLines(mine.before, mine.after), by: '나', when: mine.at }
+    }
+    return null
+  }, [manual, body, seenBody, mine, hideMine, me])
+
+  const bodyRef = useRef<HTMLDivElement>(null)
+  /** 바뀐 n번째 줄이 든 블록으로 내려가서 잠깐 반짝인다 */
+  const goTo = (line: number) => {
+    const els = [...(bodyRef.current?.querySelectorAll<HTMLElement>('[data-line]') ?? [])]
+    let best: HTMLElement | null = null
+    for (const el of els) {
+      const n = Number(el.dataset.line)
+      if (n <= line && (!best || n >= Number(best.dataset.line))) best = el
+    }
+    if (!best) return
+    best.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    best.classList.remove('md-flash')
+    void best.offsetWidth
+    best.classList.add('md-flash')
+  }
+  // 새 소식에서 왔으면 첫 바뀐 곳으로 바로 간다
+  const firstChange = changes ? Math.min(...changes.at) : null
   useEffect(() => {
-    if (seenBody !== undefined) rememberManual(ws.user.uid, seenBody)
-  }, [ws.user.uid, seenBody])
+    if (!jump || firstChange === null || !Number.isFinite(firstChange)) return
+    const t = window.setTimeout(() => goTo(firstChange), 150)
+    return () => window.clearTimeout(t)
+    // 열 때 한 번만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jump])
+
+  const readAll = () => {
+    rememberManual(me, body)
+    setSeenBody(body)
+    ws.markSeen(['manual'])
+  }
   const [draft, setDraft] = useState('')
   const [base, setBase] = useState<number | undefined>(undefined)
   // 내가 고치는 동안 다른 사람이 저장했는지
@@ -60,8 +102,16 @@ export function ManualView() {
   const save = async () => {
     if (!(await auto.flush())) return
     setEditing(false)
-    if (draft.trim() !== startBody.trim())
+    if (draft.trim() !== startBody.trim()) {
+      // 내가 고친 것: 고치기 전·뒤를 남기고, 내가 쓴 글은 읽은 것으로 친다
+      const edit = { before: startBody, after: draft, at: Date.now() }
+      rememberMyChange(me, edit)
+      setMine(edit)
+      setHideMine(false)
+      rememberManual(me, draft)
+      setSeenBody(draft)
       void ws.store.notify(ws.user, { kind: 'manual', title: '스터디 매뉴얼이 바뀌었어요', body: `${ws.user.name}님 · ${changeSummary(startBody, draft)}` })
+    }
   }
 
   return (
@@ -102,7 +152,7 @@ export function ManualView() {
           </p>
         )}
 
-        {changes && !editing && <ManualChanges changes={changes} onClose={() => setChanges(null)} />}
+        {changes && !editing && <ManualChanges changes={changes} onGo={goTo} onDone={changes.kind === 'others' ? readAll : () => setHideMine(true)} />}
 
         <div className="mt-6">
           {editing ? (
@@ -144,9 +194,10 @@ export function ManualView() {
               </div>
             </>
           ) : manual?.body.trim() ? (
-            <div onDoubleClick={() => start(manual.body)}>
+            <div ref={bodyRef} onDoubleClick={() => start(manual.body)}>
               <Markdown
                 text={manual.body}
+                changed={changes?.at}
                 exists={(x) => ws.model.byId.has(x)}
                 onLink={(t) => ws.openTitle(t)}
                 onToggleTask={canEdit ? (line, checked) => void ws.run(() => ws.store.saveManual(ws.user, toggleTaskLine(manual.body, line, checked))) : undefined}
@@ -171,37 +222,64 @@ export function ManualView() {
   )
 }
 
-/** 지난번 본 뒤 바뀐 줄만 보여 준다. 더한 줄은 강조 바탕, 뺀 줄은 줄을 그어 흐리게 (색 대신 기호 +/−도 함께) */
-function ManualChanges({ changes, onClose }: { changes: { lines: DiffLine[]; by: string; at: number }; onClose: () => void }) {
-  const shown: (DiffLine & { head: string })[] = []
+type Changes = { kind: 'others' | 'mine'; lines: DiffLine[]; at: Set<number>; by: string; when: number }
+
+/**
+ * 바뀐 줄만 모아 보여 준다. 줄을 누르면 본문의 그 자리로 간다.
+ * 더한 줄은 강조 바탕, 뺀 줄은 줄을 그어 흐리게 (색 대신 +/− 기호도 함께)
+ */
+function ManualChanges({ changes, onGo, onDone }: { changes: Changes; onGo: (line: number) => void; onDone: () => void }) {
+  const shown: (DiffLine & { head: string; at: number })[] = []
   let head = ''
+  let j = 0
   for (const l of changes.lines) {
     const h = /^#{1,6}\s+(.*)$/.exec(l.text)
     if (h && l.op !== 'del') head = h[1].trim()
-    if (l.op !== 'same' && l.text.trim()) shown.push({ ...l, head })
+    if (l.op !== 'same' && l.text.trim()) shown.push({ ...l, head, at: l.op === 'add' ? j : Math.max(0, j - 1) })
+    if (l.op !== 'del') j++
   }
   const MAX = 40
+  const others = changes.kind === 'others'
   return (
-    <section aria-label="지난번 본 뒤 바뀐 곳" className="mt-4 rounded-lg border border-line bg-raised p-3">
-      <div className="flex items-start gap-2">
+    <section aria-label="바뀐 곳" className="mt-4 rounded-lg border border-line bg-raised p-3">
+      <div className="flex flex-wrap items-center gap-2">
         <p className="flex-1 text-sm text-ink">
-          <span className="font-semibold">지난번 보신 뒤 바뀐 곳</span>
-          <span className="text-ink-2"> · {changes.by}님 · {formatWhen(changes.at)}</span>
+          <span className="font-semibold">{others ? '지난번 읽은 뒤 바뀐 곳' : '내가 고친 곳'}</span>
+          <span className="text-ink-2">
+            {' '}· {changes.by === '나' ? '내가' : `${changes.by}님`} · {formatWhen(changes.when)} · {shown.length}줄
+          </span>
         </p>
-        <button type="button" onClick={onClose} aria-label="바뀐 곳 닫기" className="grid size-7 place-items-center rounded-md text-ink-2 hover:bg-hover">
-          <X className="size-4" strokeWidth={1.75} />
-        </button>
+        <Button size="sm" variant="outline" onClick={() => onGo(shown[0]?.at ?? 0)}>
+          <ArrowDown /> 바뀐 곳으로
+        </Button>
+        {others ? (
+          <Button size="sm" onClick={onDone}>
+            <CheckCheck /> 다 읽었어요
+          </Button>
+        ) : (
+          <button type="button" onClick={onDone} aria-label="내가 고친 곳 닫기" className="grid size-7 place-items-center rounded-md text-ink-2 hover:bg-hover">
+            <X className="size-4" strokeWidth={1.75} />
+          </button>
+        )}
       </div>
       <ul className="mt-2 space-y-0.5 text-[13.5px] leading-relaxed">
         {shown.slice(0, MAX).map((l, i) => (
-          <li key={i} className={l.op === 'add' ? 'rounded bg-accent-soft px-2 text-ink' : 'px-2 text-ink-3 line-through'}>
-            <span aria-label={l.op === 'add' ? '더함' : '뺌'} className="mr-1.5 inline-block w-3 font-semibold no-underline">{l.op === 'add' ? '+' : '−'}</span>
-            {l.head && (i === 0 || shown[i - 1].head !== l.head) && <span className="mr-1.5 text-xs text-ink-2 no-underline">[{l.head}]</span>}
-            {l.text}
+          <li key={i}>
+            <button
+              type="button"
+              onClick={() => onGo(l.at)}
+              title="본문의 이 자리로 가기"
+              className={cn('block w-full rounded px-2 text-left hover:ring-1 hover:ring-line-strong', l.op === 'add' ? 'bg-accent-soft text-ink' : 'text-ink-3 line-through')}
+            >
+              <span aria-label={l.op === 'add' ? '더함' : '뺌'} className="mr-1.5 inline-block w-3 font-semibold">{l.op === 'add' ? '+' : '−'}</span>
+              {l.head && (i === 0 || shown[i - 1].head !== l.head) && <span className="mr-1.5 text-xs text-ink-2">[{l.head}]</span>}
+              {l.text}
+            </button>
           </li>
         ))}
       </ul>
-      {shown.length > MAX && <p className="mt-1 px-2 text-xs text-ink-3">그 밖에 {shown.length - MAX}줄이 더 바뀌었어요. 전체는 ‘고친 기록’에서 봐요.</p>}
+      {shown.length > MAX && <p className="mt-1 px-2 text-xs text-ink-3">그 밖에 {shown.length - MAX}줄이 더 바뀌었어요. 본문에 칠해 둔 곳을 봐 주세요.</p>}
+      {others && <p className="mt-2 px-2 text-xs text-ink-2">본문에도 바뀐 곳을 칠해 두었어요. ‘다 읽었어요’를 누르면 칠과 새 소식 점이 사라져요.</p>}
     </section>
   )
 }

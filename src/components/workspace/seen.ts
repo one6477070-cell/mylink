@@ -101,10 +101,20 @@ export function newsSince(model: MapModel, me: string, after: Seen | ((s: Sectio
     const title = r.target === 'post' ? (model.postById.get(r.targetId)?.title ?? '') : '피드백'
     out.push({ section, at: r.createdAt, who: r.createdBy, what: '답글', title: `${title}: ${r.body}`.slice(0, 60), open: r.target === 'post' ? { kind: 'board' } : { kind: 'feedback' } })
   }
+  // 매뉴얼은 내가 고친 것도 남긴다 (모두 읽고 공유해야 하는 글이라. 사용자 요청 2026-12-13). 새 표시·점은 남이 고친 것만
   const m = model.manual
-  if (m?.updatedBy && other(m.updatedBy) && m.updatedAt > t('manual')) {
+  if (m?.updatedBy && m.updatedAt > t('manual')) {
+    const mine = m.updatedBy.uid === me
     const seenBody = lastSeenManual(me)
-    out.push({ section: 'manual', at: m.updatedAt, who: m.updatedBy, what: '고친 매뉴얼', title: seenBody === null ? '스터디 매뉴얼' : changeSummary(seenBody, m.body), open: { kind: 'manual' } })
+    const last = myLastChange(me)
+    const title = mine
+      ? last && last.after === m.body
+        ? changeSummary(last.before, last.after)
+        : '스터디 매뉴얼'
+      : seenBody === null || seenBody === m.body
+        ? '스터디 매뉴얼'
+        : changeSummary(seenBody, m.body)
+    out.push({ section: 'manual', at: m.updatedAt, who: m.updatedBy, what: mine ? '내가 고친 매뉴얼' : '고친 매뉴얼', title, open: { kind: 'manual' } })
   }
   for (const e of model.events) {
     if (other(e.createdBy) && e.createdAt > t('calendar')) {
@@ -187,4 +197,57 @@ export function changeSummary(before: string, after: string): string {
   const where = heads.length === 0 ? '' : heads.length === 1 ? `‘${heads[0]}’` : `‘${heads[0]}’ 외 ${heads.length - 1}곳`
   const count = [added && `${added}줄 더함`, removed && `${removed}줄 뺌`].filter(Boolean).join(', ')
   return [where, count].filter(Boolean).join(' · ') || '띄어쓰기·빈 줄만 바뀜'
+}
+
+/** 내가 마지막으로 고친 매뉴얼: 고치기 전과 뒤 (내가 고친 곳을 새 소식·매뉴얼 위에 보여 준다) */
+export type ManualEdit = { before: string; after: string; at: number }
+const mineKey = (uid: string) => `yeongyeol-jido:manual-mine:v1:${uid}`
+
+export function myLastChange(uid: string): ManualEdit | null {
+  try {
+    const raw = window.localStorage.getItem(mineKey(uid))
+    return raw ? (JSON.parse(raw) as ManualEdit) : null
+  } catch {
+    return null
+  }
+}
+
+export function rememberMyChange(uid: string, e: ManualEdit) {
+  try {
+    window.localStorage.setItem(mineKey(uid), JSON.stringify(e))
+  } catch {
+    // 저장 공간이 막혀도 화면은 그대로
+  }
+}
+
+/** 지금 글에서 바뀐 줄 번호(0부터). 뺀 줄은 그 바로 앞 줄로 친다 */
+export function changedLines(before: string, after: string): Set<number> {
+  const out = new Set<number>()
+  const lines = after.split('\n')
+  let j = 0
+  let added = false // 이번 바뀐 덩어리에 새로 쓴 줄이 있었나
+  let removed = false // 지우기만 한 줄이 있었나
+  const close = () => {
+    // 지우기만 했으면 그 자리 바로 위의 글 줄에 표시한다
+    if (removed && !added) {
+      let k = j - 1
+      while (k > 0 && !lines[k]?.trim()) k--
+      out.add(Math.max(0, k))
+    }
+    added = removed = false
+  }
+  for (const l of diffLines(before, after)) {
+    if (l.op === 'same') {
+      close()
+      j++
+    } else if (l.op === 'add') {
+      if (l.text.trim()) {
+        out.add(j)
+        added = true
+      }
+      j++
+    } else if (l.text.trim()) removed = true
+  }
+  close()
+  return out
 }
