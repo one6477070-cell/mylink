@@ -66,6 +66,8 @@ import { EditConflict, keepRevision, type MapStore } from './types'
  *   members/{uid}.name       본인만 바꾼다 (스터디에서 쓸 이름)
  *   settings/{uid}    내 화면 설정 { theme, fontSize, wide, font, home, pinned, ribbonOrder, ribbonHidden, mobileStyle, mobileOrder, mobileHidden, hotkeys, recent, livePreview, updatedAt }
  *                     본인만 읽고 쓴다 (src/lib/settings.ts)
+ *   push/{기기 id}     푸시 알림 구독 { uid, endpoint, p256dh, auth, kinds, device, updatedAt }
+ *                     멤버가 읽고(/api/push가 멤버의 토큰으로 읽어 보낸다), 쓰기·지우기는 본인만 (src/lib/push.ts)
  */
 
 const toMs = (v: unknown) =>
@@ -209,6 +211,7 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
   const manualRef = doc(db, 'spaces', spaceId, 'pages', 'manual')
   const memberRef = (uid: string) => doc(db, 'spaces', spaceId, 'members', uid)
   const settingsRef = (uid: string) => doc(db, 'spaces', spaceId, 'settings', uid)
+  const pushRef = (id: string) => doc(db, 'spaces', spaceId, 'push', id)
 
   const trashCol = collection(db, 'spaces', spaceId, 'trash')
   const repliesCol = collection(db, 'spaces', spaceId, 'replies')
@@ -342,6 +345,47 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
       )
     },
 
+    // 푸시 알림: 공개 키가 있어야 켤 수 있다 (Vercel 환경 변수 NEXT_PUBLIC_VAPID_PUBLIC_KEY)
+    pushReady: Boolean(process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY),
+    async getPushDevice(user, id) {
+      const snap = await getDoc(pushRef(id))
+      if (!snap.exists()) return null
+      const d = snap.data()
+      if (d.uid !== user.uid) return null
+      return { id, endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth, kinds: d.kinds ?? [], device: d.device ?? '' }
+    },
+    async savePushDevice(user, d) {
+      await setDoc(pushRef(d.id), {
+        uid: user.uid,
+        endpoint: d.endpoint,
+        p256dh: d.p256dh,
+        auth: d.auth,
+        kinds: d.kinds,
+        device: d.device.slice(0, 20),
+        updatedAt: serverTimestamp(),
+      })
+    },
+    async setPushKinds(_user, id, kinds) {
+      await updateDoc(pushRef(id), { kinds, updatedAt: serverTimestamp() })
+    },
+    async removePushDevice(_user, id) {
+      await deleteDoc(pushRef(id))
+    },
+    async notify(user, m) {
+      try {
+        const token = await auth.currentUser?.getIdToken()
+        if (!token) return
+        await fetch('/api/push', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', authorization: `Bearer ${token}` },
+          body: JSON.stringify({ space: spaceId, from: user.name, ...m }),
+          keepalive: true,
+        })
+      } catch {
+        // 알림이 못 나가도 저장은 이미 됐다
+      }
+    },
+
     async saveSettings(user, s) {
       await setDoc(settingsRef(user.uid), { ...normalizeSettings(s), updatedAt: serverTimestamp() })
     },
@@ -377,8 +421,10 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
       if (!key) throw new Error('키워드를 적어 주세요.')
       const id = keywordId(text)
       const ref = doc(fragmentsCol, id)
+      let made = false
       await runTransaction(db, async (tx) => {
         const snap = await tx.get(ref)
+        made = !snap.exists()
         if (!snap.exists()) {
           tx.set(ref, {
             kind: 'keyword',
@@ -399,6 +445,7 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
           tx.update(ref, { [`throwers.${user.uid}`]: user.name, lastThrownAt: serverTimestamp() })
         }
       })
+      if (made) void this.notify(user, { kind: 'notes', title: `새 개념: ${text}`, body: `${user.name}님이 지도에 새 개념을 만들었어요` })
       return id
     },
 

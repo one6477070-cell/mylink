@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { journalId, todayKey } from '@/lib/dates'
-import { BODY_MAX } from '@/lib/keyword'
+import { BODY_MAX, displayThought } from '@/lib/keyword'
 import type { Feedback, FeedbackInput, Person } from '@/lib/types'
 import { EventSelect, FilterChip, PersonName, PersonSelect, ViewHeader, shortDay } from './bits'
 import { isNew, useWs, type FeedbackPreset } from './context'
@@ -210,6 +210,7 @@ function FeedbackForm({ preset, feedback, onDone }: { preset: FeedbackPreset | n
       () => (feedback ? ws.store.updateFeedback(ws.user, feedback.id, input) : ws.store.addFeedback(ws.user, input).then(() => undefined)),
       feedback ? '피드백을 고쳤어요' : '피드백을 남겼어요',
     )
+    if (ok && !feedback) void ws.store.notify(ws.user, { kind: 'feedback', to: v.to.uid, title: `${ws.user.name}님이 피드백을 남겼어요`, body: displayThought(v.body).slice(0, 120) })
     if (ok) onDone()
   }
   return (

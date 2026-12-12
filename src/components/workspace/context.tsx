@@ -12,7 +12,7 @@ export type Tab =
   | { key: 'graph'; kind: 'graph' }
   | { key: string; kind: 'note'; id: string }
   | { key: 'structure'; kind: 'structure' }
-  | { key: 'calendar'; kind: 'calendar' }
+  | { key: 'calendar'; kind: 'calendar'; date?: string }
   | { key: string; kind: 'journal'; date: string; uid: string }
   | { key: 'feedback'; kind: 'feedback'; uid: string | null }
   | { key: 'board'; kind: 'board' }
@@ -25,7 +25,8 @@ export type TabInput =
   | { kind: 'graph' }
   | { kind: 'note'; id: string }
   | { kind: 'structure' }
-  | { kind: 'calendar' }
+  /** date: 그날을 골라 둔 채로 연다 (노트의 '이 훈련을 하는 날'에서) */
+  | { kind: 'calendar'; date?: string }
   | { kind: 'journal'; date: string; uid: string }
   /** 피드백 보관함. uid를 주면 그 사람에게 온 피드백으로 걸러 연다 */
   | { kind: 'feedback'; uid?: string | null }
@@ -106,7 +107,7 @@ export type Workspace = {
   togglePin: (id: string) => void
 }
 
-export type SettingsTab = 'view' | 'ribbon' | 'mobile' | 'hotkeys'
+export type SettingsTab = 'view' | 'ribbon' | 'mobile' | 'hotkeys' | 'push'
 
 /** 다른 사람이 쓴 것 중 칸을 열기 전에 못 본 것인지 */
 export function isNew(ws: Workspace, section: keyof Seen, by: Person, at: number): boolean {

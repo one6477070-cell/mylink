@@ -9,7 +9,8 @@ export function fragmentLabel(f: Fragment, max = 40): string {
 }
 
 /** 이 노트를 [[링크]]로 부른 곳: 다른 개념 노트, 훈련 일지, 발제·담론, 피드백 */
-export type Backlink = { kind: 'note' | 'journal' | 'post' | 'feedback'; id: string }
+/** 노트를 [[ ]]로 부른 곳. event(일정)는 '그날 할 훈련'으로 보여 줄 뿐 그래프에는 넣지 않는다 */
+export type Backlink = { kind: 'note' | 'journal' | 'post' | 'feedback' | 'event'; id: string }
 
 export type PersonInfo = Person & { color: string; firstAt: number }
 
@@ -158,6 +159,7 @@ export function buildModel(raw: MapData): MapModel {
   }
   for (const p of posts) mentionIn(p.body, { kind: 'post', id: p.id })
   for (const x of feedback) mentionIn(x.body, { kind: 'feedback', id: x.id })
+  for (const e of events) mentionIn(`${e.title}\n${e.memo}`, { kind: 'event', id: e.id })
 
   // 사람별 색: 지도에 처음 나타난 순서대로 테이프 색을 나눠 준다
   const first = new Map<string, PersonInfo>()

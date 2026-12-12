@@ -188,6 +188,11 @@ html[data-theme='dark'] {
 .prose-note s { color: var(--text-2); }
 .prose-note mark { background: var(--mark); color: inherit; padding: 0 0.15em; border-radius: 3px; }
 
+/* 작은 칸 안의 글 (일정 메모) */
+.prose-compact { font-size: 13.5px; line-height: 1.6; }
+.prose-compact p { margin: 0.15em 0; }
+.prose-compact ul, .prose-compact ol { margin: 0.15em 0; }
+
 /* 본문 폭: 읽기 좋은 폭(한 줄 약 40자) 또는 넓게. 내 화면 설정 */
 .reading {
   max-width: var(--reading-width);

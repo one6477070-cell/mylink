@@ -63,6 +63,19 @@
 3. 팀 모드를 쓰려면: Vercel 프로젝트 → Settings → Environment Variables에 `.env.local`과 같은 값을 넣고 Redeploy
 4. Firebase → Authentication → 설정 → 승인된 도메인에 `○○.vercel.app` 주소를 추가해요.
 
+### 푸시 알림 (선택)
+
+화면 설정 → 알림에서 기기마다 켜요. 쓰려면 Vercel 환경 변수 세 개가 더 있어야 해요.
+
+1. 내 컴퓨터에서 `npx web-push generate-vapid-keys`로 키 한 쌍을 만들어요.
+2. Vercel → Settings → Environment Variables에 넣고 Redeploy
+   - `NEXT_PUBLIC_VAPID_PUBLIC_KEY` = Public Key
+   - `VAPID_PRIVATE_KEY` = Private Key (**Sensitive**로. GitHub·코드에는 절대 넣지 않아요)
+   - `VAPID_SUBJECT` = 사이트 주소 (예: `https://○○.vercel.app`)
+3. 보안 규칙(`firestore.rules`의 push)을 콘솔에 다시 게시해요.
+
+아이폰·아이패드는 사파리 → 공유 → 홈 화면에 추가한 앱에서만 알림을 받아요 (iOS 16.4 이상).
+
 Firebase 값이 없으면 배포된 사이트도 체험 모드로 돌아가요. 과제 제출용 주소는 그 상태로도 열려요.
 
 ## 막힐 때

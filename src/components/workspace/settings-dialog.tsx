@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, ChevronUp, Eye, EyeOff, Keyboard, LayoutPanelLeft, SlidersHorizontal, Smartphone, type LucideIcon } from 'lucide-react'
+import { Bell, ChevronDown, ChevronUp, Eye, EyeOff, Keyboard, LayoutPanelLeft, SlidersHorizontal, Smartphone, type LucideIcon } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { RESERVED, comboFromEvent, formatCombo, isUsableCombo } from '@/lib/hotkeys'
@@ -10,6 +10,7 @@ import { DEFAULT_HOTKEYS, hotkeyOf, type Command } from './commands'
 import { useWs, type SettingsTab } from './context'
 import { Dialog } from './dialog'
 import { mobileOrder } from './mobile-bar'
+import { PushSettings } from './push-settings'
 import { RIBBON_DEFAULT_HIDDEN, ribbonOrder } from './ribbon'
 
 /**
@@ -37,6 +38,7 @@ export function SettingsDialog({
     { id: 'ribbon', label: '아이콘 줄', icon: LayoutPanelLeft },
     { id: 'mobile', label: '아래 줄', icon: Smartphone },
     { id: 'hotkeys', label: '단축키', icon: Keyboard },
+    { id: 'push', label: '알림', icon: Bell },
   ]
   return (
     <Dialog title="화면 설정" onClose={onClose} wide>
@@ -59,8 +61,11 @@ export function SettingsDialog({
       {tab === 'ribbon' && <RibbonTab />}
       {tab === 'mobile' && <MobileTab />}
       {tab === 'hotkeys' && <HotkeysTab commands={commands} />}
+      {tab === 'push' && <PushSettings />}
       <p className="mt-5 border-t border-line pt-3 text-xs leading-relaxed text-ink-2">
-        {ws.store.mode === 'team'
+        {tab === 'push'
+          ? '알림은 기기마다 따로 켜고 골라요. 다른 스터디원에게는 아무것도 바뀌지 않아요.'
+          : ws.store.mode === 'team'
           ? '내 계정에 저장돼요. 어느 기기에서 로그인해도 같은 설정으로 열리고, 다른 스터디원 화면은 바뀌지 않아요.'
           : '체험 모드라 이 브라우저에만 저장돼요. 스터디 지도에 로그인하면 계정에 따로 저장돼요.'}
       </p>

@@ -79,6 +79,24 @@ service cloud.firestore {
           && request.resource.data.get('livePreview', true) is bool;
       }
 
+      // 푸시 알림 구독: 기기마다 한 장 (src/lib/push.ts). 멤버가 읽는다(보내는 /api/push가 보낸 사람의 토큰으로 읽는다).
+      // 만들고 고치고 지우기는 본인만. 보내려면 서버의 VAPID 비밀 키가 있어야 해서 주소를 읽어도 대신 보낼 수는 없다
+      match /push/{deviceId} {
+        allow read: if isMember(spaceId);
+        allow create, update: if isMember(spaceId)
+          && request.resource.data.uid == request.auth.uid
+          && (resource == null || resource.data.uid == request.auth.uid)
+          && deviceId.matches(request.auth.uid + '_[0-9a-f]+')
+          && request.resource.data.keys().hasOnly(['uid', 'endpoint', 'p256dh', 'auth', 'kinds', 'device', 'updatedAt'])
+          && request.resource.data.endpoint is string && request.resource.data.endpoint.size() < 1000
+          && request.resource.data.endpoint.matches('https://.+')
+          && request.resource.data.p256dh is string && request.resource.data.p256dh.size() < 200
+          && request.resource.data.auth is string && request.resource.data.auth.size() < 100
+          && request.resource.data.kinds is list && request.resource.data.kinds.size() <= 10
+          && request.resource.data.device is string && request.resource.data.device.size() <= 20;
+        allow delete: if isMember(spaceId) && resource.data.uid == request.auth.uid;
+      }
+
       // 조각: 멤버만 읽고 쓴다
       match /fragments/{fragmentId} {
         allow read: if isMember(spaceId);

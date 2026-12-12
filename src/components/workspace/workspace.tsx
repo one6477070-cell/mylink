@@ -78,7 +78,7 @@ function toTab(t: TabInput): Tab {
   if (t.kind === 'note') return { key, kind: 'note', id: t.id }
   if (t.kind === 'journal') return { key, kind: 'journal', date: t.date, uid: t.uid }
   if (t.kind === 'structure') return { key: 'structure', kind: 'structure' }
-  if (t.kind === 'calendar') return { key: 'calendar', kind: 'calendar' }
+  if (t.kind === 'calendar') return { key: 'calendar', kind: 'calendar', date: t.date }
   if (t.kind === 'feedback') return { key: 'feedback', kind: 'feedback', uid: t.uid ?? null }
   if (t.kind === 'board') return { key: 'board', kind: 'board' }
   if (t.kind === 'manual') return { key: 'manual', kind: 'manual' }
@@ -518,7 +518,7 @@ export function Workspace({
               </div>
               {active.kind === 'note' && <div className="absolute inset-0"><NoteView id={active.id} /></div>}
               {active.kind === 'structure' && <div className="absolute inset-0"><StructureView /></div>}
-              {active.kind === 'calendar' && <div className="absolute inset-0"><CalendarView /></div>}
+              {active.kind === 'calendar' && <div className="absolute inset-0"><CalendarView key={active.date ?? ''} date={active.date} /></div>}
               {active.kind === 'journal' && <div className="absolute inset-0"><JournalView date={active.date} uid={active.uid} /></div>}
               {active.kind === 'feedback' && <div className="absolute inset-0"><FeedbackView uid={active.uid} /></div>}
               {active.kind === 'board' && <div className="absolute inset-0"><BoardView /></div>}

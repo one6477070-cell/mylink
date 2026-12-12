@@ -129,6 +129,17 @@ export function createDemoStore(): MapStore {
       }
     },
 
+    // 체험 모드는 이 브라우저에만 있어서 다른 사람에게 알릴 곳이 없다
+    pushReady: false,
+    async getPushDevice() {
+      return null
+    },
+    async savePushDevice() {
+      throw new Error('체험 모드에서는 알림을 받을 수 없어요. 팀 지도에서 켜 주세요.')
+    },
+    async setPushKinds() {},
+    async removePushDevice() {},
+    async notify() {},
     async saveSettings(_user, s) {
       window.localStorage.setItem(SETTINGS_KEY, JSON.stringify(normalizeSettings(s)))
       settingsListeners.forEach((l) => l())

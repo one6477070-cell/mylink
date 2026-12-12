@@ -3,7 +3,7 @@
 import { ChevronLeft, ChevronRight, Clock, LayoutDashboard, MapPin, MessageSquarePlus, MessageSquareText, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
-import { Input, Textarea } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { addDays, dayTitle, fromKey, monthGrid, todayKey, weekday } from '@/lib/dates'
 import { byTime, timeLabel } from '@/lib/events'
 import { displayThought } from '@/lib/keyword'
@@ -11,11 +11,13 @@ import type { CalEvent, EventInput, Journal } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { FilterChip } from './bits'
 import { useWs } from './context'
+import { LinkEditor } from './link-editor'
+import { Markdown } from './markdown'
 
 type Mode = 'month' | 'archive'
 
 /** 공유 캘린더: 달력(일정과 그날 일지) + 훈련 일지 모아보기 */
-export function CalendarView() {
+export function CalendarView({ date }: { date?: string }) {
   const [mode, setMode] = useState<Mode>('month')
   return (
     <div className="thin-scroll h-full overflow-y-auto">
@@ -43,20 +45,20 @@ export function CalendarView() {
           </div>
         </div>
         <p className="mt-1 text-sm text-ink-2">스터디 일정은 모두가 함께 보고, 훈련 일지는 날짜별로 쌓여요.</p>
-        <div className="mt-5">{mode === 'month' ? <Month /> : <Archive />}</div>
+        <div className="mt-5">{mode === 'month' ? <Month initial={date} /> : <Archive />}</div>
       </div>
     </div>
   )
 }
 
-function Month() {
+function Month({ initial }: { initial?: string }) {
   const ws = useWs()
   const today = todayKey()
   const [cursor, setCursor] = useState(() => {
-    const d = fromKey(today)
+    const d = fromKey(initial ?? today)
     return { y: d.getFullYear(), m: d.getMonth() }
   })
-  const [day, setDay] = useState(today)
+  const [day, setDay] = useState(initial ?? today)
   const days = useMemo(() => monthGrid(cursor.y, cursor.m), [cursor])
   const eventsOn = useMemo(() => {
     const map = new Map<string, CalEvent[]>()
@@ -199,7 +201,12 @@ function DayPanel({ day, events, journals }: { day: string; events: CalEvent[]; 
                   </span>
                 )}
               </p>
-              {e.memo && <p className="mt-1 whitespace-pre-wrap text-[13px] leading-relaxed text-ink-2">{e.memo}</p>}
+              {e.memo && (
+                // 메모의 [[훈련]] 링크: 그날 할 훈련 노트로 간다. 그래프에는 넣지 않는다 (노트 오른쪽 '링크된 언급'에만)
+                <div className="prose-note prose-compact mt-1 text-ink-2">
+                  <Markdown text={e.memo} exists={(x) => ws.model.byId.has(x)} onLink={(t) => ws.openTitle(t)} />
+                </div>
+              )}
               <EventLinks id={e.id} date={e.date} />
               <div className="mt-1.5 flex items-center gap-1 text-xs text-ink-3">
                 <span className="size-1.5 rounded-full" style={{ background: ws.model.colorOf(e.createdBy.uid) }} />
@@ -289,6 +296,14 @@ function EventForm({ day, event, onDone }: { day: string; event: CalEvent | null
       },
       event ? '일정을 고쳤어요' : dates.length > 1 ? `일정 ${dates.length}개를 올렸어요` : '일정을 올렸어요',
     )
+    if (ok && !event) {
+      const when = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일`
+      void ws.store.notify(ws.user, {
+        kind: 'calendar',
+        title: `새 일정: ${v.title}`,
+        body: dates.length > 1 ? `${when(dates[0])}부터 ${dates.length}번 · ${ws.user.name}님이 올렸어요` : `${when(dates[0])} ${v.start ?? '하루 종일'}${v.place ? ` · ${v.place}` : ''} · ${ws.user.name}님이 올렸어요`,
+      })
+    }
     if (ok) onDone()
   }
   return (
@@ -346,7 +361,17 @@ function EventForm({ day, event, onDone }: { day: string; event: CalEvent | null
         </div>
       )}
       <Input value={v.place} onChange={(e) => setV({ ...v, place: e.target.value })} placeholder="장소 (선택)" aria-label="장소" maxLength={60} />
-      <Textarea value={v.memo} onChange={(e) => setV({ ...v, memo: e.target.value })} placeholder="메모 (선택): 읽어 올 것, 준비물" aria-label="메모" rows={2} maxLength={500} />
+      <LinkEditor
+        compact
+        autoFocus={false}
+        value={v.memo}
+        onChange={(memo) => setV((old) => ({ ...old, memo }))}
+        onSave={() => void save()}
+        onCancel={onDone}
+        maxLength={500}
+        label="메모"
+        placeholder="메모 (선택): 그날 할 훈련은 [[ 로 링크해요. 읽어 올 것, 준비물"
+      />
       <div className="flex gap-1.5">
         <Button size="sm" type="submit" disabled={!v.title.trim() || dates.length === 0}>
           {event ? '고치기' : dates.length > 1 ? `${dates.length}개 올리기` : '올리기'}

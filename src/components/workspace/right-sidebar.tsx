@@ -1,6 +1,6 @@
 'use client'
 
-import { ChevronDown, FileText, LayoutDashboard, MessageSquareText, NotebookPen, StickyNote } from 'lucide-react'
+import { CalendarDays, ChevronDown, FileText, LayoutDashboard, MessageSquareText, NotebookPen, StickyNote } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Input } from '@/components/ui/input'
 import { fragmentLabel, otherEnd } from '@/lib/graph'
@@ -129,6 +129,19 @@ function Backlinks({ id, title }: { id: string; title: string | null }) {
                 title={`${j.date} · ${j.createdBy.uid === ws.user.uid ? '내' : j.createdBy.name} 일지`}
                 snippet={title ? lineWith(j.body, title) : undefined}
                 onClick={() => ws.open({ kind: 'journal', date: j.date, uid: j.createdBy.uid })}
+              />
+            )
+          }
+          if (b.kind === 'event') {
+            const e = ws.model.events.find((x) => x.id === b.id)
+            if (!e) return null
+            return (
+              <Row
+                key={`e${b.id}`}
+                icon={CalendarDays}
+                title={`${e.date.slice(5).replace('-', '.')} 일정 · ${e.title}`}
+                snippet={title ? lineWith(`${e.title}\n${e.memo}`, title) : undefined}
+                onClick={() => ws.open({ kind: 'calendar', date: e.date })}
               />
             )
           }

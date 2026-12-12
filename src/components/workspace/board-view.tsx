@@ -252,6 +252,7 @@ function PostForm({ post, onDone }: { post: Post | null; onDone: () => void }) {
       () => (post ? ws.store.updatePost(ws.user, post.id, v) : ws.store.addPost(ws.user, v).then(() => undefined)),
       post ? '카드를 고쳤어요' : '이야기거리를 올렸어요',
     )
+    if (ok && !post) void ws.store.notify(ws.user, { kind: 'board', title: `새 ${POST_KINDS[v.kind].label}: ${v.title}`, body: `${ws.user.name}님이 이야기거리 판에 올렸어요` })
     if (ok) onDone()
   }
   return (

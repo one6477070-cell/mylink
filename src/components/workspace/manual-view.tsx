@@ -12,7 +12,7 @@ import { LinkEditor } from './link-editor'
 import { Markdown, toggleTaskLine } from './markdown'
 import { RevisionsButton } from './revisions'
 import { saveStateText, useAutosave } from './autosave'
-import { diffLines, lastSeenManual, rememberManual, type DiffLine } from './seen'
+import { changeSummary, diffLines, lastSeenManual, rememberManual, type DiffLine } from './seen'
 
 /** 스터디 매뉴얼: 스터디에 한 편. 누구나 고치고, 마지막으로 고친 사람이 남는다 */
 export function ManualView() {
@@ -41,8 +41,11 @@ export function ManualView() {
   // 잠긴 매뉴얼은 운영진만 고친다
   const canEdit = !locked || admin
 
+  // 고치기 시작할 때의 글 (다 고친 뒤 바뀐 곳을 알림으로 보낸다)
+  const [startBody, setStartBody] = useState('')
   const start = (text: string) => {
     if (!canEdit) return
+    setStartBody(manual?.body ?? '')
     setDraft(text)
     setBase(manual?.updatedAt)
     setEditing(true)
@@ -55,7 +58,10 @@ export function ManualView() {
     save: (v) => ws.run(() => ws.store.saveManual(ws.user, v, conflict ? manual?.updatedAt : base)),
   })
   const save = async () => {
-    if (await auto.flush()) setEditing(false)
+    if (!(await auto.flush())) return
+    setEditing(false)
+    if (draft.trim() !== startBody.trim())
+      void ws.store.notify(ws.user, { kind: 'manual', title: '스터디 매뉴얼이 바뀌었어요', body: `${ws.user.name}님 · ${changeSummary(startBody, draft)}` })
   }
 
   return (

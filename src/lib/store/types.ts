@@ -1,3 +1,4 @@
+import type { PushDevice, PushKind, PushMessage } from '../push'
 import type { Settings } from '../settings'
 import type { EventInput, FeedbackInput, MapData, Person, PostInput, Relation, ReplyTarget, Revision, RevisionTarget, TrashItem } from '../types'
 
@@ -53,6 +54,15 @@ export interface MapStore {
    */
   watchSettings(user: Person, cb: (s: Settings | null) => void): Unsubscribe
   saveSettings(user: Person, s: Settings): Promise<void>
+
+  /** 푸시 알림 (팀 모드만). 이 기기의 구독을 남기고, 받을 종류를 고르고, 끈다 */
+  readonly pushReady: boolean
+  getPushDevice(user: Person, id: string): Promise<PushDevice | null>
+  savePushDevice(user: Person, d: PushDevice): Promise<void>
+  setPushKinds(user: Person, id: string, kinds: PushKind[]): Promise<void>
+  removePushDevice(user: Person, id: string): Promise<void>
+  /** 다른 스터디원에게 알림 보내기 (실패해도 조용히 넘긴다) */
+  notify(user: Person, m: PushMessage): Promise<void>
 
   /** 스터디에서 쓸 내 이름 바꾸기 (처음엔 구글 이름) */
   renameMe(user: Person, name: string): Promise<void>
