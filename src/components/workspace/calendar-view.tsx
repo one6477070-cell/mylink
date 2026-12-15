@@ -11,15 +11,18 @@ import type { CalEvent, EventInput, Journal } from '@/lib/types'
 import { cn } from '@/lib/utils'
 import { FilterChip } from './bits'
 import { CalendarFeedPanel } from './calendar-feed'
+import { WeekList, dayLabel } from './week-list'
 import { useWs } from './context'
 import { LinkEditor } from './link-editor'
 import { Markdown } from './markdown'
 
-type Mode = 'month' | 'archive'
+type Mode = 'week' | 'month' | 'archive'
 
 /** 공유 캘린더: 달력(일정과 그날 일지) + 훈련 일지 모아보기 */
 export function CalendarView({ date }: { date?: string }) {
-  const [mode, setMode] = useState<Mode>('month')
+  const ws = useWs()
+  // 휴대폰은 '이번 주' 목록부터 (달력 칸이 작아 일정 이름이 안 보여서). 날짜를 정해 열면 달력
+  const [mode, setMode] = useState<Mode>(ws.narrow && !date ? 'week' : 'month')
   const [feed, setFeed] = useState(false)
   return (
     <div className="thin-scroll h-full overflow-y-auto">
@@ -29,6 +32,7 @@ export function CalendarView({ date }: { date?: string }) {
           <div role="tablist" aria-label="보기 방식" className="flex h-9 items-center rounded-lg border border-line bg-raised p-0.5">
             {(
               [
+                ['week', '이번 주'],
                 ['month', '달력'],
                 ['archive', '일지 모아보기'],
               ] as const
@@ -52,8 +56,34 @@ export function CalendarView({ date }: { date?: string }) {
         </div>
         <p className="mt-1 text-sm text-ink-2">스터디 일정은 모두가 함께 보고, 훈련 일지는 날짜별로 쌓여요.</p>
         {feed && <CalendarFeedPanel onClose={() => setFeed(false)} />}
-        <div className="mt-5">{mode === 'month' ? <Month initial={date} /> : <Archive />}</div>
+        <div className="mt-5">{mode === 'week' ? <Week /> : mode === 'month' ? <Month initial={date} /> : <Archive />}</div>
       </div>
+    </div>
+  )
+}
+
+/** 이번 주 목록: 오늘부터 7일씩, 일정 이름과 그날 훈련이 다 보이게 */
+function Week() {
+  const [offset, setOffset] = useState(0)
+  const from = addDays(todayKey(), offset * 7)
+  return (
+    <div className="max-w-xl">
+      <div className="mb-3 flex items-center gap-1">
+        <h2 className="mr-1 text-lg font-semibold text-ink">{offset === 0 ? '오늘부터 7일' : `${dayLabel(from)}부터`}</h2>
+        <Button size="icon" variant="ghost" aria-label="지난 7일" onClick={() => setOffset(offset - 1)}>
+          <ChevronLeft />
+        </Button>
+        <Button size="icon" variant="ghost" aria-label="다음 7일" onClick={() => setOffset(offset + 1)}>
+          <ChevronRight />
+        </Button>
+        {offset !== 0 && (
+          <Button size="sm" variant="outline" onClick={() => setOffset(0)}>
+            오늘
+          </Button>
+        )}
+      </div>
+      <WeekList from={from} days={7} />
+      <p className="mt-4 text-xs text-ink-3">일정을 더하거나 고치려면 &lsquo;달력&rsquo;에서 날짜를 눌러요.</p>
     </div>
   )
 }
@@ -432,7 +462,7 @@ function Archive() {
         ))}
         <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="일지 안에서 찾기" aria-label="일지 안에서 찾기" className="ml-auto h-8 w-48" />
       </div>
-      {ws.loadAll && (
+      {ws.loadAll && ws.model.since && (
         <p className="mt-2 text-xs text-ink-3">
           최근 일지만 불러왔어요 ({ws.model.since}부터).{' '}
           <button type="button" className="text-accent hover:underline" onClick={ws.loadAll}>

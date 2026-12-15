@@ -10,6 +10,7 @@ import type { NewsItem, Seen } from './seen'
 /** 가운데 탭. 맨 앞 '그래프'는 닫을 수 없다 */
 export type Tab =
   | { key: 'graph'; kind: 'graph' }
+  | { key: 'today'; kind: 'today' }
   | { key: string; kind: 'note'; id: string }
   | { key: 'structure'; kind: 'structure' }
   | { key: 'calendar'; kind: 'calendar'; date?: string }
@@ -23,6 +24,8 @@ export type Tab =
 
 export type TabInput =
   | { kind: 'graph' }
+  /** 오늘: 휴대폰 첫 화면 (오늘 일정·훈련, 내 일지, 새 피드백, 매뉴얼 바뀐 곳) */
+  | { kind: 'today' }
   | { kind: 'note'; id: string }
   | { kind: 'structure' }
   /** date: 그날을 골라 둔 채로 연다 (노트의 '이 훈련을 하는 날'에서) */
@@ -106,9 +109,15 @@ export type Workspace = {
   openPalette: () => void
   /** 이 명령의 단축키 ('Mod+O' 꼴, 없으면 빈 글자) */
   hotkey: (commandId: string) => string
+  /** 바로 쓰기 창 열기 (휴대폰 +): 일지·피드백·메모 */
+  openCompose: (kind?: ComposeKind) => void
+  /** 휴대폰 크기(767px 이하)인지 */
+  narrow: boolean
   /** 노트를 왼쪽 위 '고정'에 넣거나 뺀다 */
   togglePin: (id: string) => void
 }
+
+export type ComposeKind = 'journal' | 'feedback' | 'memo'
 
 export type SettingsTab = 'view' | 'ribbon' | 'mobile' | 'hotkeys' | 'push'
 

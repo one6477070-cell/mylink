@@ -4,12 +4,12 @@ import { Bell, ChevronDown, ChevronUp, Eye, EyeOff, Keyboard, LayoutPanelLeft, S
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { RESERVED, comboFromEvent, formatCombo, isUsableCombo } from '@/lib/hotkeys'
-import type { BodyFont, FontSize, Home, MobileStyle, Theme } from '@/lib/settings'
+import type { BodyFont, FontSize, Home, Theme } from '@/lib/settings'
 import { cn } from '@/lib/utils'
 import { DEFAULT_HOTKEYS, hotkeyOf, type Command } from './commands'
 import { useWs, type SettingsTab } from './context'
 import { Dialog } from './dialog'
-import { mobileOrder } from './mobile-bar'
+import { MORE_FIRST, mobileOrder } from './mobile-bar'
 import { PushSettings } from './push-settings'
 import { RIBBON_DEFAULT_HIDDEN, ribbonOrder } from './ribbon'
 
@@ -259,40 +259,18 @@ function MobileTab() {
   }
   const toggle = (id: string) =>
     save(items.map((x) => x.id), s.mobileHidden.includes(id) ? s.mobileHidden.filter((x) => x !== id) : [...s.mobileHidden, id])
-  const styles: { id: MobileStyle; label: string; hint: string }[] = [
-    { id: 'scroll', label: '옆으로 밀기', hint: '모든 칸을 한 줄에 두고 옆으로 밀어서 봐요' },
-    { id: 'more', label: '더 보기', hint: '앞의 네 칸만 두고 나머지는 더 보기 안에 넣어요' },
-  ]
   const customized = s.mobileOrder.length > 0 || s.mobileHidden.length > 0
 
   return (
     <div>
-      <p className="mb-3 text-[13px] leading-relaxed text-ink-2">휴대폰(좁은 화면) 아래 줄의 방식과 칸 순서를 내 마음대로 바꿔요. 내 계정 메뉴는 늘 맨 끝에 있어요.</p>
-      <div role="radiogroup" aria-label="아래 줄 방식" className="mb-4 grid grid-cols-2 gap-2">
-        {styles.map((o) => (
-          <button
-            key={o.id}
-            type="button"
-            role="radio"
-            aria-checked={s.mobileStyle === o.id}
-            onClick={() => ws.updateSettings({ mobileStyle: o.id })}
-            className={cn(
-              'rounded-lg border p-2.5 text-left',
-              s.mobileStyle === o.id ? 'border-accent bg-accent-soft' : 'border-line hover:bg-hover',
-            )}
-          >
-            <span className={cn('block text-sm font-semibold', s.mobileStyle === o.id ? 'text-accent' : 'text-ink')}>{o.label}</span>
-            <span className="mt-0.5 block text-xs leading-relaxed text-ink-2">{o.hint}</span>
-          </button>
-        ))}
-      </div>
+      <p className="mb-3 text-[13px] leading-relaxed text-ink-2">휴대폰(좁은 화면) 아래 줄의 칸 순서를 내 마음대로 바꿔요. 앞의 네 칸이 줄에 놓이고, 나머지와 내 계정 메뉴는 &lsquo;더 보기&rsquo; 안에 있어요.</p>
       <ul className="divide-y divide-line rounded-lg border border-line">
         {items.map((d, i) => (
           <li key={d.id} className={cn('flex items-center gap-2 px-3 py-1.5', d.hidden && 'opacity-60')}>
             <d.icon className="size-4 shrink-0 text-ink-2" strokeWidth={1.75} aria-hidden />
             <span className="flex-1 text-sm text-ink">
               {d.label}
-              {s.mobileStyle === 'more' && !d.hidden && items.filter((x) => !x.hidden).indexOf(d) >= 4 && (
+              {!d.hidden && items.filter((x) => !x.hidden).indexOf(d) >= MORE_FIRST && (
                 <span className="ml-1.5 text-xs text-ink-2">더 보기 안</span>
               )}
             </span>

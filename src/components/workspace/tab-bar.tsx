@@ -16,6 +16,7 @@ import {
   PanelRight,
   SquareUserRound,
   StickyNote,
+  Sun,
   Waypoints,
   X,
   type LucideIcon,
@@ -26,6 +27,7 @@ import { useWs, type Tab } from './context'
 
 export function tabTitle(t: Tab, ws: ReturnType<typeof useWs>): { title: string; icon: LucideIcon } {
   if (t.kind === 'graph') return { title: '그래프 뷰', icon: Waypoints }
+  if (t.kind === 'today') return { title: '오늘', icon: Sun }
   if (t.kind === 'structure') return { title: '구조 보기', icon: Network }
   if (t.kind === 'calendar') return { title: '캘린더', icon: CalendarDays }
   if (t.kind === 'feedback') return { title: '피드백 보관함', icon: MessageSquareText }

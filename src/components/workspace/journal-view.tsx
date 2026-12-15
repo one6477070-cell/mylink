@@ -5,7 +5,8 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { addDays, journalId, todayKey, weekday } from '@/lib/dates'
 import { byTime, timeLabel } from '@/lib/events'
-import { BODY_MAX } from '@/lib/keyword'
+import { BODY_MAX, findWikiLinks } from '@/lib/keyword'
+import type { CalEvent } from '@/lib/types'
 import { formatWhen } from '@/lib/misc'
 import { cn } from '@/lib/utils'
 import { useWs } from './context'
@@ -13,7 +14,14 @@ import { LinkEditor } from './link-editor'
 import { Markdown, toggleTaskLine } from './markdown'
 import { saveStateText, useAutosave } from './autosave'
 
-const TEMPLATE = ['## 오늘 한 훈련', '- ', '', '## 알아챈 것', '- ', '', '## 다음에 해 볼 것', '- '].join('\n')
+const BASE = ['## 오늘 한 훈련', '- ', '', '## 알아챈 것', '- ', '', '## 다음에 해 볼 것', '- '].join('\n')
+
+/** 새 일지 틀: 그날 일정 메모의 [[훈련]]을 '오늘 한 훈련'에 미리 넣는다 (휴대폰에서 바로 쓰게) */
+function templateFor(events: CalEvent[]): string {
+  const titles = [...new Set(events.flatMap((e) => findWikiLinks(e.memo)))].slice(0, 8)
+  if (!titles.length) return BASE
+  return ['## 오늘 한 훈련', ...titles.map((t) => `- [[${t}]] `), '', '## 알아챈 것', '- ', '', '## 다음에 해 볼 것', '- '].join('\n')
+}
 
 /** 훈련 일지 탭: 하루에 한 사람당 한 편. 내 일지만 고칠 수 있다 */
 export function JournalView({ date, uid }: { date: string; uid: string }) {
@@ -28,8 +36,9 @@ function JournalBody({ date, uid }: { date: string; uid: string }) {
   const j = ws.model.journalById.get(journalId(date, uid))
   const mine = uid === ws.user.uid
   const [editing, setEditing] = useState(mine && !j)
-  const [draft, setDraft] = useState(j?.body ?? TEMPLATE)
   const events = ws.model.events.filter((e) => e.date === date).sort(byTime)
+  const TEMPLATE = templateFor(events)
+  const [draft, setDraft] = useState(j?.body ?? TEMPLATE)
   const sameDay = ws.model.journals.filter((x) => x.date === date)
   const author = j?.createdBy.name ?? ws.model.people.find((p) => p.uid === uid)?.name ?? ''
   const today = todayKey()

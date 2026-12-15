@@ -67,11 +67,15 @@ import { SettingsDialog } from './settings-dialog'
 import { CommandPalette } from './command-palette'
 import { hotkeyMap, hotkeyOf, type Command } from './commands'
 import { LinkPreview } from './link-preview'
-import type { SettingsTab } from './context'
+import type { ComposeKind, SettingsTab } from './context'
+import { ComposeSheet } from './compose-sheet'
+import { MobileTopBar } from './mobile-top-bar'
+import { TodayView } from './today-view'
 
 type Toast = { id: number; text: string; tone: 'info' | 'error'; action?: { label: string; run: () => void } }
 
 const GRAPH_TAB: Tab = { key: 'graph', kind: 'graph' }
+const TODAY_TAB: Tab = { key: 'today', kind: 'today' }
 
 function toTab(t: TabInput): Tab {
   const key = tabKey(t)
@@ -85,6 +89,7 @@ function toTab(t: TabInput): Tab {
   if (t.kind === 'actor') return { key, kind: 'actor', uid: t.uid }
   if (t.kind === 'activity') return { key: 'activity', kind: 'activity' }
   if (t.kind === 'tag') return { key, kind: 'tag', tag: t.tag }
+  if (t.kind === 'today') return TODAY_TAB
   return GRAPH_TAB
 }
 
@@ -142,13 +147,15 @@ export function Workspace({
   const dark = useApplySettings(settings, prefs.deviceFontSize)
   // 처음 열 화면: 지난번 그대로(이 기기에 기억한 탭) / 그래프 / 오늘 내 일지
   const [start] = useState(() => {
+    // 휴대폰은 늘 '오늘'부터 (사용자 결정 2026-12-15)
+    if (narrow) return { tabs: [GRAPH_TAB, TODAY_TAB], active: 'today' }
     if (settings.home === 'journal') {
       const t = toTab({ kind: 'journal', date: todayKey(), uid: user.uid })
       return { tabs: [GRAPH_TAB, t], active: t.key }
     }
     if (settings.home === 'graph') return { tabs: [GRAPH_TAB], active: 'graph' }
     const restored = prefs.tabs
-      .filter((t) => t.kind !== 'graph' && (t.kind !== 'note' || model.byId.has(t.id)))
+      .filter((t) => t.kind !== 'graph' && t.kind !== 'today' && (t.kind !== 'note' || model.byId.has(t.id)))
       .map(toTab)
     const list = [GRAPH_TAB, ...restored.filter((t, i) => restored.findIndex((x) => x.key === t.key) === i)]
     const active = list[prefs.activeTab + 1]?.key ?? 'graph'
@@ -158,7 +165,7 @@ export function Workspace({
   const [activeKey, setActiveKey] = useState(start.active)
   // 열어 둔 탭을 이 기기에 기억한다 (다음에 '지난번 그대로' 열려고)
   useEffect(() => {
-    const rest = tabs.filter((t) => t.kind !== 'graph')
+    const rest = tabs.filter((t) => t.kind !== 'graph' && t.kind !== 'today')
     setPrefs({ tabs: rest.map(toInput), activeTab: rest.findIndex((t) => t.key === activeKey) })
   }, [tabs, activeKey, setPrefs])
   const [palette, setPalette] = useState(false)
@@ -167,6 +174,7 @@ export function Workspace({
   const [highlight, setHighlightState] = useState<{ ids: Set<string>; label: string } | null>(null)
   const [quick, setQuick] = useState(false)
   const [newNote, setNewNote] = useState(false)
+  const [compose, setCompose] = useState<ComposeKind | null>(null)
   const [toast, setToast] = useState<Toast | null>(null)
   const [feedbackPreset, setFeedbackPreset] = useState<FeedbackPreset | null>(null)
   const { seen, since, mark } = useSeen(user.uid)
@@ -465,6 +473,8 @@ export function Workspace({
     openPalette: () => setPalette(true),
     hotkey: (id) => hotkeyOf(id, settings),
     togglePin,
+    openCompose: (kind) => setCompose(kind ?? 'journal'),
+    narrow,
   }
 
   // 사이드바가 따라가는 노트: 열린 노트 탭, 그래프에서는 고른 노트
@@ -498,6 +508,15 @@ export function Workspace({
           )}
 
           <main className="flex min-w-0 flex-1 flex-col">
+            {narrow ? (
+              <MobileTopBar
+                tab={active}
+                canBack={nav.back}
+                onBack={() => step(-1)}
+                onNotes={() => setPrefs({ leftOpen: !prefs.leftOpen, rightOpen: false })}
+                onLinks={() => setPrefs({ rightOpen: !prefs.rightOpen, leftOpen: false })}
+              />
+            ) : (
             <TabBar
               tabs={tabs}
               activeKey={active.key}
@@ -512,11 +531,13 @@ export function Workspace({
               onToggleLeft={() => setPrefs({ leftOpen: !prefs.leftOpen, ...(narrow ? { rightOpen: false } : {}) })}
               onToggleRight={() => setPrefs({ rightOpen: !prefs.rightOpen, ...(narrow ? { leftOpen: false } : {}) })}
             />
+            )}
             <div className="relative min-h-0 flex-1 bg-surface">
               {/* 그래프는 탭을 옮겨도 위치를 지키도록 숨기기만 한다 */}
               <div className={cn('absolute inset-0', active.kind !== 'graph' && 'invisible')} aria-hidden={active.kind !== 'graph'}>
                 <GraphView highlightLabel={highlight?.label ?? null} />
               </div>
+              {active.kind === 'today' && <div className="absolute inset-0"><TodayView /></div>}
               {active.kind === 'note' && <div className="absolute inset-0"><NoteView id={active.id} /></div>}
               {active.kind === 'structure' && <div className="absolute inset-0"><StructureView /></div>}
               {active.kind === 'calendar' && <div className="absolute inset-0"><CalendarView key={active.date ?? ''} date={active.date} /></div>}
@@ -559,6 +580,7 @@ export function Workspace({
 
         {quick && <QuickSwitcher onClose={() => setQuick(false)} />}
         {newNote && <NewNoteDialog onClose={() => setNewNote(false)} />}
+        {compose && <ComposeSheet kind={compose} onKind={setCompose} onClose={() => setCompose(null)} />}
         {trashOpen && <TrashDialog onClose={() => setTrashOpen(false)} />}
         {welcome && <WelcomeDialog onClose={() => setWelcome(false)} />}
         {nameOpen && <NameDialog onClose={() => setNameOpen(false)} />}

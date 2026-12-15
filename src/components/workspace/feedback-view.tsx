@@ -92,7 +92,7 @@ export function FeedbackView({ uid }: { uid: string | null }) {
           {mode === 'person' && `${whoName ?? ''}님에게 온 피드백 ${list.length}개`}
         </p>
 
-        {ws.loadAll && (
+        {ws.loadAll && ws.model.since && (
           <p className="mt-1 text-xs text-ink-3">
             최근 기록만 불러왔어요 ({ws.model.since}부터).{' '}
             <button type="button" className="text-accent hover:underline" onClick={ws.loadAll}>
