@@ -1,87 +1,48 @@
 'use client'
 
-import { MessageSquareText, NotebookPen, StickyNote, X, type LucideIcon } from 'lucide-react'
+import { StickyNote, X } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/input'
-import { dayTitle, journalId, todayKey } from '@/lib/dates'
+import { todayKey } from '@/lib/dates'
 import { THOUGHT_MAX, displayThought } from '@/lib/keyword'
 import { throwFragment } from '@/lib/store/actions'
 import type { Person } from '@/lib/types'
-import { cn } from '@/lib/utils'
 import { EventSelect, PersonSelect } from './bits'
-import { useWs, type ComposeKind } from './context'
-
-const KINDS: { id: ComposeKind; label: string; icon: LucideIcon }[] = [
-  { id: 'journal', label: '오늘 일지', icon: NotebookPen },
-  { id: 'feedback', label: '피드백', icon: MessageSquareText },
-  { id: 'memo', label: '메모', icon: StickyNote },
-]
+import { useWs } from './context'
 
 /**
- * 바로 쓰기 (휴대폰 +, 사용자 결정 2026-12-15): 훈련 중·직후에 두 번 눌러 쓴다.
- * 일지는 오늘 내 일지를 열고, 피드백과 메모는 이 창에서 바로 남긴다
+ * 메모 던지기 창 (휴대폰 '오늘'에서 연다).
+ * 예전 위쪽 + 바로 쓰기(일지·피드백·메모)는 '오늘' 화면이 맡게 되어 뺐다 (사용자 요청 2026-12-15):
+ * 일지는 '오늘'의 일지 쓰기, 피드백은 '오늘'의 오늘의 피드백 칸에서 바로 쓴다
  */
-export function ComposeSheet({ kind, onKind, onClose }: { kind: ComposeKind; onKind: (k: ComposeKind) => void; onClose: () => void }) {
-  const ws = useWs()
-  const today = todayKey()
-  const mine = ws.model.journalById.get(journalId(today, ws.user.uid))
-
+export function MemoSheet({ onClose }: { onClose: () => void }) {
   return (
     <>
       <div className="fixed inset-0 z-[55] bg-black/20" onPointerDown={onClose} />
       <div
         role="dialog"
-        aria-label="바로 쓰기"
+        aria-label="메모 던지기"
         onKeyDown={(e) => e.key === 'Escape' && onClose()}
         className="fixed inset-x-0 bottom-0 z-[60] max-h-[88dvh] overflow-y-auto rounded-t-2xl border-t border-line bg-raised p-4 pb-[calc(1rem+var(--safe-bottom))] shadow-xl md:inset-x-auto md:left-1/2 md:w-[28rem] md:-translate-x-1/2"
       >
         <div className="flex items-center gap-2">
-          <div role="tablist" aria-label="무엇을 쓸까요" className="flex flex-1 rounded-lg border border-line p-0.5 text-sm">
-            {KINDS.map((k) => (
-              <button
-                key={k.id}
-                type="button"
-                role="tab"
-                aria-selected={kind === k.id}
-                onClick={() => onKind(k.id)}
-                className={cn('flex flex-1 items-center justify-center gap-1.5 rounded-md py-2', kind === k.id ? 'bg-accent-soft font-semibold text-accent' : 'text-ink-2')}
-              >
-                <k.icon className="size-4" strokeWidth={1.75} aria-hidden />
-                {k.label}
-              </button>
-            ))}
-          </div>
+          <h2 className="flex flex-1 items-center gap-1.5 text-sm font-semibold text-ink">
+            <StickyNote className="size-4 text-ink-2" strokeWidth={1.75} aria-hidden />
+            메모 던지기
+          </h2>
           <button type="button" onClick={onClose} aria-label="닫기" className="rounded-md p-2 text-ink-3 hover:text-ink">
             <X className="size-4" strokeWidth={1.75} />
           </button>
         </div>
-
-        {kind === 'journal' && (
-          <div className="mt-4 space-y-3 text-sm">
-            <p className="text-ink-2">
-              {dayTitle(today)} 내 일지를 {mine ? '이미 썼어요. 이어서 고칠 수 있어요.' : '아직 안 썼어요. 그날 일정의 훈련이 미리 들어가 있어요.'}
-            </p>
-            <Button
-              className="w-full"
-              onClick={() => {
-                onClose()
-                ws.open({ kind: 'journal', date: today, uid: ws.user.uid })
-              }}
-            >
-              <NotebookPen strokeWidth={1.75} />
-              {mine ? '오늘 일지 열기' : '오늘 일지 쓰기'}
-            </Button>
-          </div>
-        )}
-        {kind === 'feedback' && <QuickFeedback onDone={onClose} />}
-        {kind === 'memo' && <QuickMemo onDone={onClose} />}
+        <QuickMemo onDone={onClose} />
       </div>
     </>
   )
 }
 
-function QuickFeedback({ onDone }: { onDone: () => void }) {
+/** 오늘의 피드백: '오늘' 화면에서 바로 쓴다. 날짜는 늘 오늘 (사용자 요청 2026-12-15) */
+export function TodayFeedback() {
   const ws = useWs()
   const today = todayKey()
   const [to, setTo] = useState<Person | null>(null)
@@ -97,12 +58,14 @@ function QuickFeedback({ onDone }: { onDone: () => void }) {
     setBusy(false)
     if (!done) return
     void ws.store.notify(ws.user, { kind: 'feedback', to: to.uid, title: `${ws.user.name}님이 피드백을 남겼어요`, body: displayThought(body).slice(0, 120) })
-    onDone()
+    setBody('')
+    setTo(null)
   }
 
   return (
     <form
-      className="mt-4 space-y-2.5 text-sm"
+      className="space-y-2.5 rounded-xl border border-line bg-raised p-3.5 text-sm"
+      aria-label="오늘의 피드백"
       onSubmit={(e) => {
         e.preventDefault()
         void save()
@@ -112,11 +75,11 @@ function QuickFeedback({ onDone }: { onDone: () => void }) {
         <PersonSelect value={to?.uid ?? ''} onChange={setTo} label="누구에게" exclude={ws.user.uid} placeholder="누구에게" />
         <EventSelect date={today} value={eventId} onChange={setEventId} />
       </div>
-      <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} maxLength={2000} placeholder="들은 말, 해 준 말을 한 줄이라도 남겨요" aria-label="피드백" />
+      <Textarea value={body} onChange={(e) => setBody(e.target.value)} rows={4} maxLength={2000} placeholder="들은 말, 해 준 말을 한 줄이라도 남겨요" aria-label="피드백" />
       <Button type="submit" className="w-full" disabled={!ok || busy}>
         피드백 남기기
       </Button>
-      <p className="text-xs text-ink-3">자세히 고치거나 지우는 건 피드백 보관함에서 해요.</p>
+      <p className="text-xs text-ink-3">남긴 피드백은 피드백 보관함에 쌓이고, 거기서 읽고 댓글을 달아요.</p>
     </form>
   )
 }

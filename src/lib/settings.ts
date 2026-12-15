@@ -47,7 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   pinned: [],
   ribbonOrder: [],
   ribbonHidden: [],
-  mobileStyle: 'scroll',
+  mobileStyle: 'more',
   mobileOrder: [],
   mobileHidden: [],
   hotkeys: {},

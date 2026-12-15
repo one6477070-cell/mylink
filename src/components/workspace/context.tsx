@@ -110,14 +110,14 @@ export type Workspace = {
   /** 이 명령의 단축키 ('Mod+O' 꼴, 없으면 빈 글자) */
   hotkey: (commandId: string) => string
   /** 바로 쓰기 창 열기 (휴대폰 +): 일지·피드백·메모 */
-  openCompose: (kind?: ComposeKind) => void
+  /** 메모 던지기 창 (휴대폰 '오늘'에서) */
+  openMemo: () => void
   /** 휴대폰 크기(767px 이하)인지 */
   narrow: boolean
   /** 노트를 왼쪽 위 '고정'에 넣거나 뺀다 */
   togglePin: (id: string) => void
 }
 
-export type ComposeKind = 'journal' | 'feedback' | 'memo'
 
 export type SettingsTab = 'view' | 'ribbon' | 'mobile' | 'hotkeys' | 'push'
 

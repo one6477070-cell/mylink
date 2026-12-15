@@ -7,7 +7,7 @@ import { POST_KINDS } from '@/lib/entries'
 import { BODY_MAX, displayThought } from '@/lib/keyword'
 import { formatWhen } from '@/lib/misc'
 import { cn } from '@/lib/utils'
-import { ViewHeader, shortDay } from './bits'
+import { ViewHeader, currentPeople, shortDay } from './bits'
 import { useWs } from './context'
 import { LinkEditor } from './link-editor'
 import { Markdown, toggleTaskLine } from './markdown'
@@ -33,9 +33,11 @@ export function ActorView({ uid }: { uid: string }) {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
   // 아직 아무것도 쓰지 않은 나도 이름 줄에 있게
-  const people = ws.model.people.some((p) => p.uid === ws.user.uid)
-    ? ws.model.people
-    : [{ ...ws.user, color: ws.model.colorOf(ws.user.uid), firstAt: 0 }, ...ws.model.people]
+  // 내보낸 사람은 이름 줄에서 뺀다 (currentPeople)
+  const current = currentPeople(ws)
+  const people = current.some((p) => p.uid === ws.user.uid)
+    ? current
+    : [{ ...ws.user, color: ws.model.colorOf(ws.user.uid), firstAt: 0 }, ...current]
 
   const received = ws.model.feedback.filter((f) => f.to.uid === uid)
   const journals = ws.model.journals.filter((j) => j.createdBy.uid === uid)

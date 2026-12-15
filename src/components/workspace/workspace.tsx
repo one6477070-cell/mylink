@@ -67,8 +67,8 @@ import { SettingsDialog } from './settings-dialog'
 import { CommandPalette } from './command-palette'
 import { hotkeyMap, hotkeyOf, type Command } from './commands'
 import { LinkPreview } from './link-preview'
-import type { ComposeKind, SettingsTab } from './context'
-import { ComposeSheet } from './compose-sheet'
+import type { SettingsTab } from './context'
+import { MemoSheet } from './compose-sheet'
 import { MobileTopBar } from './mobile-top-bar'
 import { TodayView } from './today-view'
 
@@ -174,7 +174,7 @@ export function Workspace({
   const [highlight, setHighlightState] = useState<{ ids: Set<string>; label: string } | null>(null)
   const [quick, setQuick] = useState(false)
   const [newNote, setNewNote] = useState(false)
-  const [compose, setCompose] = useState<ComposeKind | null>(null)
+  const [memoOpen, setMemoOpen] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
   const [feedbackPreset, setFeedbackPreset] = useState<FeedbackPreset | null>(null)
   const { seen, since, mark } = useSeen(user.uid)
@@ -473,7 +473,7 @@ export function Workspace({
     openPalette: () => setPalette(true),
     hotkey: (id) => hotkeyOf(id, settings),
     togglePin,
-    openCompose: (kind) => setCompose(kind ?? 'journal'),
+    openMemo: () => setMemoOpen(true),
     narrow,
   }
 
@@ -512,7 +512,9 @@ export function Workspace({
               <MobileTopBar
                 tab={active}
                 canBack={nav.back}
+                canForward={nav.forward}
                 onBack={() => step(-1)}
+                onForward={() => step(1)}
                 onNotes={() => setPrefs({ leftOpen: !prefs.leftOpen, rightOpen: false })}
                 onLinks={() => setPrefs({ rightOpen: !prefs.rightOpen, leftOpen: false })}
               />
@@ -580,7 +582,7 @@ export function Workspace({
 
         {quick && <QuickSwitcher onClose={() => setQuick(false)} />}
         {newNote && <NewNoteDialog onClose={() => setNewNote(false)} />}
-        {compose && <ComposeSheet kind={compose} onKind={setCompose} onClose={() => setCompose(null)} />}
+        {memoOpen && <MemoSheet onClose={() => setMemoOpen(false)} />}
         {trashOpen && <TrashDialog onClose={() => setTrashOpen(false)} />}
         {welcome && <WelcomeDialog onClose={() => setWelcome(false)} />}
         {nameOpen && <NameDialog onClose={() => setNameOpen(false)} />}

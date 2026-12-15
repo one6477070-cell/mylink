@@ -10,7 +10,7 @@ export type PushKind = 'manual' | 'calendar' | 'feedback' | 'board' | 'notes'
 export const PUSH_KINDS: { id: PushKind; label: string; hint: string; default: boolean }[] = [
   { id: 'manual', label: '매뉴얼이 바뀌면', hint: '누가 어디를 고쳤는지', default: true },
   { id: 'calendar', label: '새 일정', hint: '날짜와 일정 이름', default: true },
-  { id: 'feedback', label: '나에게 온 피드백', hint: '나에게 쓴 것만', default: true },
+  { id: 'feedback', label: '나에게 온 피드백', hint: '나에게 쓴 것과 주고받은 피드백의 댓글', default: true },
   { id: 'board', label: '새 이야기거리', hint: '질문·소통 지점·발제 카드', default: false },
   { id: 'notes', label: '새 개념 노트', hint: '지도에 새 개념이 생기면', default: false },
 ]

@@ -27,11 +27,12 @@ import { AccountPanel, useNewCounts } from './ribbon'
 /** 휴대폰 아래 줄에 놓을 수 있는 칸. 순서·숨기기·방식은 내 화면 설정(계정별) */
 export const MOBILE_DEFS: { id: string; label: string; icon: LucideIcon }[] = [
   { id: 'today', label: '오늘', icon: Sun },
-  { id: 'journal', label: '오늘 일지', icon: NotebookPen },
   { id: 'feedback', label: '피드백', icon: MessageSquareText },
   { id: 'activity', label: '새 소식', icon: Bell },
   { id: 'calendar', label: '캘린더', icon: CalendarDays },
   { id: 'manual', label: '매뉴얼', icon: BookOpenText },
+  // 오늘 화면에 일지 쓰기가 있어서 줄에서는 뺐다 (사용자 요청 2026-12-15). 더 보기 안에는 남긴다
+  { id: 'journal', label: '오늘 일지', icon: NotebookPen },
   { id: 'board', label: '이야기거리', icon: LayoutDashboard },
   { id: 'graph', label: '그래프', icon: Waypoints },
   { id: 'structure', label: '구조 보기', icon: Network },
@@ -50,12 +51,12 @@ export function mobileOrder(order: string[], hidden: string[]) {
   return ids.map((id) => MOBILE_DEFS.find((d) => d.id === id)!).map((d) => ({ ...d, hidden: hidden.includes(d.id) }))
 }
 
-/** 아래 줄에 바로 두는 칸 수 (나머지는 더 보기 안으로). 사용자 결정 2026-12-15: 4칸 + 더 보기 */
+/** '더 보기' 방식에서 줄에 바로 두는 칸 수 (나머지는 더 보기 안으로) */
 export const MORE_FIRST = 4
 
 /**
- * 휴대폰: 왼쪽 아이콘 줄 대신 아래쪽 줄. 앞 4칸 + '더 보기' (기본: 오늘·일지·피드백·새 소식).
- * 화면 설정에서 순서를 바꾸고 숨길 수 있다.
+ * 휴대폰: 왼쪽 아이콘 줄 대신 아래쪽 줄. 기본은 앞 4칸 + '더 보기'(오늘·피드백·새 소식·캘린더),
+ * 화면 설정에서 '옆으로 밀기'로 바꾸거나 순서를 바꾸고 숨길 수 있다.
  * 계정 메뉴(이름·가져오기·로그아웃)는 늘 맨 끝 '내 계정'에 있다
  */
 export function MobileBar({ activeKind, onNewNote }: { activeKind: string; onNewNote: () => void }) {
@@ -64,15 +65,14 @@ export function MobileBar({ activeKind, onNewNote }: { activeKind: string; onNew
   const [sheet, setSheet] = useState<'more' | 'account' | null>(null)
   const s = ws.settings
   const items = mobileOrder(s.mobileOrder, s.mobileHidden).filter((d) => !d.hidden)
-  // 옆으로 밀기 방식은 쓰지 않는다 (자주 쓰는 칸이 화면 밖에 숨어서). 설정 값은 남겨 둔다
-  const scroll = false
+  // 옆으로 밀기 / 4칸 + 더 보기 (화면 설정 → 아래 줄, 기본은 더 보기)
+  const scroll = s.mobileStyle === 'scroll'
   const inBar = scroll ? items : items.slice(0, MORE_FIRST)
   const inSheet = scroll ? [] : items.slice(MORE_FIRST)
 
   const dotOf = (id: string) =>
     id === 'feedback' ? n.feedback : id === 'board' ? n.board : id === 'activity' ? n.total : id === 'manual' ? n.manual : id === 'calendar' ? n.calendar + n.journals : 0
   const activeOf = (id: string) => (id === 'find' || id === 'new-note' || id === 'settings' ? false : activeKind === id)
-  void s.mobileStyle
   const run = (id: string) => {
     setSheet(null)
     const t: Record<string, TabInput> = {

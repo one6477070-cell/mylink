@@ -21,9 +21,8 @@ type Mode = 'to-me' | 'by-me' | 'all' | 'person'
  */
 export function FeedbackView({ uid }: { uid: string | null }) {
   const ws = useWs()
-  // 사람을 정해 열면 그 사람에게 온 것, 아니면 나에게 온 것부터
-  const toMe = ws.model.feedback.some((f) => f.to.uid === ws.user.uid)
-  const [mode, setMode] = useState<Mode>(uid ? (uid === ws.user.uid ? 'to-me' : 'person') : toMe ? 'to-me' : 'all')
+  // 보관함은 받은 피드백을 읽고 댓글 다는 곳 (사용자 요청 2026-12-15): 사람을 정해 열지 않으면 늘 나에게 온 것부터
+  const [mode, setMode] = useState<Mode>(uid && uid !== ws.user.uid ? 'person' : 'to-me')
   const [who, setWho] = useState<string>(uid && uid !== ws.user.uid ? uid : '')
   const [composing, setComposing] = useState<FeedbackPreset | null>(ws.feedbackPreset)
   const [editing, setEditing] = useState<string | null>(null)
@@ -57,9 +56,17 @@ export function FeedbackView({ uid }: { uid: string | null }) {
   return (
     <div className="thin-scroll h-full overflow-y-auto">
       <div className="max-w-[52rem] px-6 pb-24 pt-6 md:px-10">
-        <ViewHeader title="피드백 보관함" desc="훈련에서 주고받은 피드백을 따로 모아 둬요. 스터디원 모두 읽고, 쓴 사람만 고쳐요.">
-          {!composing && (
-            <Button onClick={() => setComposing({ date: todayKey() })}>
+        <ViewHeader
+          title="피드백 보관함"
+          desc={
+            ws.narrow
+              ? '받은 피드백을 읽고 댓글을 달아요. 새 피드백은 오늘 화면의 오늘의 피드백에서 써요.'
+              : '받은 피드백을 읽고 댓글을 달아요. 스터디원 모두 읽고, 쓴 사람만 고쳐요.'
+          }
+        >
+          {/* 쓰기는 '오늘'이 맡는다. 컴퓨터에는 '오늘' 화면이 없어 작은 버튼으로 남긴다 */}
+          {!composing && !ws.narrow && (
+            <Button variant="outline" size="sm" onClick={() => setComposing({ date: todayKey() })}>
               <Plus /> 피드백 남기기
             </Button>
           )}
@@ -103,7 +110,7 @@ export function FeedbackView({ uid }: { uid: string | null }) {
 
         {list.length === 0 && (
           <p className="mt-6 rounded-lg border border-dashed border-line-strong px-4 py-6 text-sm text-ink-2">
-            아직 피드백이 없어요. 훈련이 끝나면 들은 말, 해 준 말을 여기에 남겨 보세요.
+            {mode === 'to-me' ? '아직 나에게 온 피드백이 없어요.' : '아직 피드백이 없어요.'}
           </p>
         )}
 

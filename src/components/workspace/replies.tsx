@@ -23,13 +23,24 @@ export function Replies({ target, targetId, className }: { target: ReplyTarget; 
   const send = async () => {
     if (!text.trim() || pending) return
     setPending(true)
-    const ok = await ws.run(() => ws.store.addReply(ws.user, target, targetId, text).then(() => undefined))
+    const body = text
+    const ok = await ws.run(() => ws.store.addReply(ws.user, target, targetId, body).then(() => undefined))
     setPending(false)
-    if (ok) setText('')
+    if (!ok) return
+    setText('')
+    // 피드백 댓글은 그 피드백을 주고받은 상대에게 알린다 (받은 사람이 달면 준 사람에게, 아니면 받은 사람에게)
+    if (target === 'feedback') {
+      const f = ws.model.feedback.find((x) => x.id === targetId)
+      const to = f ? (f.to.uid === ws.user.uid ? f.createdBy.uid : f.to.uid) : null
+      if (f && to && to !== ws.user.uid) {
+        void ws.store.notify(ws.user, { kind: 'feedback', to, title: `${ws.user.name}님이 피드백에 댓글을 달았어요`, body: body.slice(0, 120) })
+      }
+    }
   }
 
   return (
     <div className={cn('space-y-1.5', className)}>
+      {target === 'feedback' && <p className="text-xs font-semibold text-ink-2">댓글 {list.length > 0 ? list.length : ''}</p>}
       {list.length > 0 && (
         <ul className="space-y-1">
           {list.map((r) => (
@@ -66,12 +77,12 @@ export function Replies({ target, targetId, className }: { target: ReplyTarget; 
           value={text}
           onChange={(e) => setText(e.target.value)}
           maxLength={REPLY_MAX}
-          placeholder="한 줄 답글"
-          aria-label="한 줄 답글"
+          placeholder={target === 'feedback' ? '댓글 달기' : '한 줄 답글'}
+          aria-label={target === 'feedback' ? '댓글 달기' : '한 줄 답글'}
           className="h-8 min-w-0 flex-1 rounded-md border border-line bg-surface px-2.5 text-[13px] text-ink outline-none placeholder:text-ink-3 focus:border-accent"
         />
-        {text.trim() && (
-          <button type="submit" disabled={pending} className="h-8 shrink-0 rounded-md px-2.5 text-[13px] font-semibold text-accent hover:bg-accent-soft">
+        {(text.trim() || target === 'feedback') && (
+          <button type="submit" disabled={pending || !text.trim()} className="h-8 shrink-0 rounded-md px-2.5 text-[13px] font-semibold text-accent hover:bg-accent-soft disabled:text-ink-3 disabled:hover:bg-transparent">
             남기기
           </button>
         )}

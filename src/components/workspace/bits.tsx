@@ -57,6 +57,16 @@ export function ViewHeader({ title, desc, children }: { title: string; desc: str
   )
 }
 
+/**
+ * 지금 스터디원: 팀 지도에서는 멤버 목록에 있는 사람만 (운영진이 내보낸 사람은 숨긴다, 쓴 글은 그대로).
+ * 체험 지도는 멤버 목록이 없어서 글을 쓴 사람 모두
+ */
+export function currentPeople(ws: ReturnType<typeof useWs>) {
+  if (ws.store.mode !== 'team') return ws.model.people
+  const ids = new Set(ws.model.members.map((m) => m.uid))
+  return ws.model.people.filter((p) => ids.has(p.uid))
+}
+
 /** 스터디원 고르기 상자 (나를 빼고 싶으면 exclude) */
 export function PersonSelect({
   value,
@@ -72,7 +82,7 @@ export function PersonSelect({
   placeholder?: string
 }) {
   const ws = useWs()
-  const people = ws.model.people.filter((p) => p.uid !== exclude)
+  const people = currentPeople(ws).filter((p) => p.uid !== exclude)
   return (
     <select
       aria-label={label}
