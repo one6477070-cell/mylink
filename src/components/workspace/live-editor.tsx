@@ -393,6 +393,7 @@ export default function LiveEditor({
   label,
   maxLength,
   autoFocus = true,
+  startAtEnd = false,
 }: EditorProps) {
   const ws = useWs()
   const phone = useIsPhone()
@@ -505,6 +506,7 @@ export default function LiveEditor({
       }),
     })
     viewRef.current = view
+    if (startAtEnd) view.dispatch({ selection: { anchor: view.state.doc.length } })
     if (autoFocus) view.focus()
     return () => {
       view.destroy()

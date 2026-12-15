@@ -11,7 +11,7 @@ import {
   LayoutDashboard,
   MessageSquareText,
   Network,
-  NotebookPen,
+  Sun,
   Search,
   Settings2,
   SquareUserRound,
@@ -20,7 +20,6 @@ import {
 } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { formatCombo } from '@/lib/hotkeys'
-import { todayKey } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { useWs } from './context'
 import { CarryDialog, hasDemoToCarry } from './carry-dialog'
@@ -83,7 +82,8 @@ export function useNewCounts() {
 export const RIBBON_DEFS: { id: string; label: string; icon: LucideIcon; group: 'knowledge' | 'record' | 'ops' | 'tools' }[] = [
   { id: 'graph', label: '그래프 뷰', icon: Waypoints, group: 'knowledge' },
   { id: 'structure', label: '구조 보기 (시스템별 칸)', icon: Network, group: 'knowledge' },
-  { id: 'journal', label: '오늘 내 훈련 일지', icon: NotebookPen, group: 'record' },
+  // 컴퓨터에도 '오늘' 칸 (사용자 요청 2026-12-15). 일지는 '오늘'에서 쓴다. 예전 '오늘 내 훈련 일지' 자리를 이어받는다
+  { id: 'today', label: '오늘', icon: Sun, group: 'record' },
   { id: 'feedback', label: '피드백 보관함', icon: MessageSquareText, group: 'record' },
   { id: 'board', label: '이야기거리 판 (발제·담론)', icon: LayoutDashboard, group: 'record' },
   { id: 'calendar', label: '공유 캘린더', icon: CalendarDays, group: 'ops' },
@@ -98,6 +98,8 @@ export const RIBBON_DEFS: { id: string; label: string; icon: LucideIcon; group: 
 /** 설정의 순서와 숨김을 적용한 아이콘 줄 */
 export function ribbonOrder(order: string[], hidden: string[]) {
   const known = RIBBON_DEFS.map((d) => d.id)
+  order = order.map((id) => (id === 'journal' ? 'today' : id))
+  hidden = hidden.map((id) => (id === 'journal' ? 'today' : id))
   const ids = [...order.filter((id) => known.includes(id)), ...known.filter((id) => !order.includes(id))]
   return ids.map((id) => RIBBON_DEFS.find((d) => d.id === id)!).map((d) => ({ ...d, hidden: hidden.includes(d.id) }))
 }
@@ -118,7 +120,7 @@ export function Ribbon({ activeKind, onNewNote }: { activeKind: string; onNewNot
     switch (id) {
       case 'graph': return { active: activeKind === 'graph', onClick: () => ws.open({ kind: 'graph' }) }
       case 'structure': return { active: activeKind === 'structure', onClick: () => ws.open({ kind: 'structure' }) }
-      case 'journal': return { active: activeKind === 'journal', onClick: () => ws.open({ kind: 'journal', date: todayKey(), uid: ws.user.uid }) }
+      case 'today': return { active: activeKind === 'today', onClick: () => ws.open({ kind: 'today' }) }
       case 'feedback': return { active: activeKind === 'feedback', dot: n.feedback, onClick: () => ws.open({ kind: 'feedback' }) }
       case 'board': return { active: activeKind === 'board', dot: n.board, onClick: () => ws.open({ kind: 'board' }) }
       case 'calendar': return { active: activeKind === 'calendar', dot: n.calendar + n.journals, onClick: () => ws.open({ kind: 'calendar' }) }

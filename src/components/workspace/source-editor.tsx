@@ -1,7 +1,7 @@
 'use client'
 
 import { FilePlus2, FileText, Hash, Slash } from 'lucide-react'
-import { useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Textarea } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
 import { useWs } from './context'
@@ -27,6 +27,8 @@ export type EditorProps = {
   /** 입력 상자 안에서 쓰는 작은 크기 (피드백·카드) */
   compact?: boolean
   autoFocus?: boolean
+  /** 열 때 커서를 글 끝에 (새 노트의 #태그 줄 다음) */
+  startAtEnd?: boolean
 }
 
 type Option = { key: string; label: string; icon: 'note' | 'new' | 'tag' | 'slash'; hint?: string; apply: () => void }
@@ -45,10 +47,17 @@ export function SourceEditor({
   maxLength,
   compact = false,
   autoFocus = true,
+  startAtEnd = false,
 }: EditorProps) {
   const ws = useWs()
   const phone = useIsPhone()
   const ref = useRef<HTMLTextAreaElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (startAtEnd && el) el.setSelectionRange(el.value.length, el.value.length)
+    // 처음 열 때 한 번만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [caret, setCaret] = useState(0)
   const [focused, setFocused] = useState(false)
   const [index, setIndex] = useState(0)

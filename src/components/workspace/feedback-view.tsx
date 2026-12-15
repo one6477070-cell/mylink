@@ -1,6 +1,6 @@
 'use client'
 
-import { CalendarDays, NotebookPen, Pencil, Plus, Trash2 } from 'lucide-react'
+import { CalendarDays, NotebookPen, Pencil, Sun, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -58,18 +58,12 @@ export function FeedbackView({ uid }: { uid: string | null }) {
       <div className="max-w-[52rem] px-6 pb-24 pt-6 md:px-10">
         <ViewHeader
           title="피드백 보관함"
-          desc={
-            ws.narrow
-              ? '받은 피드백을 읽고 댓글을 달아요. 새 피드백은 오늘 화면의 오늘의 피드백에서 써요.'
-              : '받은 피드백을 읽고 댓글을 달아요. 스터디원 모두 읽고, 쓴 사람만 고쳐요.'
-          }
+          desc="받은 피드백을 읽고 댓글을 달아요. 새 피드백은 오늘 화면의 오늘의 피드백에서 써요."
         >
-          {/* 쓰기는 '오늘'이 맡는다. 컴퓨터에는 '오늘' 화면이 없어 작은 버튼으로 남긴다 */}
-          {!composing && !ws.narrow && (
-            <Button variant="outline" size="sm" onClick={() => setComposing({ date: todayKey() })}>
-              <Plus /> 피드백 남기기
-            </Button>
-          )}
+          {/* 쓰기는 '오늘'이 맡는다 (컴퓨터에도 '오늘' 칸, 2026-12-15). 일지·일정의 '피드백 남기기'로 들어오면 아래 입력이 열린다 */}
+          <Button variant="outline" size="sm" onClick={() => ws.open({ kind: 'today' })}>
+            <Sun /> 오늘에서 쓰기
+          </Button>
         </ViewHeader>
 
         {composing && (

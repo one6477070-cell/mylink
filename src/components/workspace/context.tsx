@@ -11,7 +11,10 @@ import type { NewsItem, Seen } from './seen'
 export type Tab =
   | { key: 'graph'; kind: 'graph' }
   | { key: 'today'; kind: 'today' }
-  | { key: string; kind: 'note'; id: string }
+  /** edit: 열자마자 고치기 (새 노트를 만든 뒤) */
+  | { key: string; kind: 'note'; id: string; edit?: boolean }
+  /** 새 노트 쓰기 화면 (옵시디언 새 노트처럼). n: 누를 때마다 새 판 */
+  | { key: 'new'; kind: 'new'; note: 'keyword' | 'thought'; n: number }
   | { key: 'structure'; kind: 'structure' }
   | { key: 'calendar'; kind: 'calendar'; date?: string }
   | { key: string; kind: 'journal'; date: string; uid: string }
@@ -26,7 +29,9 @@ export type TabInput =
   | { kind: 'graph' }
   /** 오늘: 휴대폰 첫 화면 (오늘 일정·훈련, 내 일지, 새 피드백, 매뉴얼 바뀐 곳) */
   | { kind: 'today' }
-  | { kind: 'note'; id: string }
+  | { kind: 'note'; id: string; edit?: boolean }
+  /** 새 노트 쓰기 화면: 개념 노트 또는 메모 */
+  | { kind: 'new'; note?: 'keyword' | 'thought'; n?: number }
   | { kind: 'structure' }
   /** date: 그날을 골라 둔 채로 연다 (노트의 '이 훈련을 하는 날'에서) */
   | { kind: 'calendar'; date?: string }
@@ -110,8 +115,8 @@ export type Workspace = {
   /** 이 명령의 단축키 ('Mod+O' 꼴, 없으면 빈 글자) */
   hotkey: (commandId: string) => string
   /** 바로 쓰기 창 열기 (휴대폰 +): 일지·피드백·메모 */
-  /** 메모 던지기 창 (휴대폰 '오늘'에서) */
-  openMemo: () => void
+  /** 새 노트 쓰기 화면 열기 (개념 노트 또는 메모) */
+  newNote: (note?: 'keyword' | 'thought') => void
   /** 휴대폰 크기(767px 이하)인지 */
   narrow: boolean
   /** 노트를 왼쪽 위 '고정'에 넣거나 뺀다 */

@@ -7,7 +7,7 @@ import { addDays, journalId, todayKey } from '@/lib/dates'
 import { byTime } from '@/lib/events'
 import { displayThought } from '@/lib/keyword'
 import { cn } from '@/lib/utils'
-import { TodayFeedback } from './compose-sheet'
+import { TodayFeedback } from './today-feedback'
 import { useWs } from './context'
 import { EventRow, WeekList, dayLabel } from './week-list'
 
@@ -37,7 +37,7 @@ export function TodayView() {
           <h1 className="text-2xl font-bold tracking-tight text-ink">오늘</h1>
         </header>
 
-        <InstallHint />
+        {ws.narrow && <InstallHint />}
 
         <Section title="오늘 일정">
           {events.length > 0 ? (
@@ -58,7 +58,7 @@ export function TodayView() {
 
         <div className="grid grid-cols-2 gap-2">
           <Quick icon={NotebookPen} label={mine ? '일지 이어 쓰기' : '일지 쓰기'} onClick={() => ws.open({ kind: 'journal', date: today, uid: ws.user.uid })} primary={!mine} />
-          <Quick icon={StickyNote} label="메모 던지기" onClick={() => ws.openMemo()} />
+          <Quick icon={StickyNote} label="메모 던지기" onClick={() => ws.newNote('thought')} />
         </div>
 
         {/* 피드백은 그날 훈련 직후에 쓰는 '오늘의 피드백' (사용자 요청 2026-12-15). 보관함은 읽고 댓글 다는 곳 */}

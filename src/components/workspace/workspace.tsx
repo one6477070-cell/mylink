@@ -44,7 +44,7 @@ import { ManualView } from './manual-view'
 import { GraphView } from './graph-view'
 import { JournalView } from './journal-view'
 import { LeftSidebar } from './left-sidebar'
-import { NewNoteDialog } from './new-note'
+import { NewNoteView } from './new-note'
 import { NoteView } from './note-view'
 import { usePrefs } from './prefs'
 import { QuickSwitcher } from './quick-switcher'
@@ -68,7 +68,6 @@ import { CommandPalette } from './command-palette'
 import { hotkeyMap, hotkeyOf, type Command } from './commands'
 import { LinkPreview } from './link-preview'
 import type { SettingsTab } from './context'
-import { MemoSheet } from './compose-sheet'
 import { MobileTopBar } from './mobile-top-bar'
 import { TodayView } from './today-view'
 
@@ -79,7 +78,8 @@ const TODAY_TAB: Tab = { key: 'today', kind: 'today' }
 
 function toTab(t: TabInput): Tab {
   const key = tabKey(t)
-  if (t.kind === 'note') return { key, kind: 'note', id: t.id }
+  if (t.kind === 'note') return { key, kind: 'note', id: t.id, edit: t.edit }
+  if (t.kind === 'new') return { key: 'new', kind: 'new', note: t.note ?? 'keyword', n: t.n ?? Date.now() }
   if (t.kind === 'journal') return { key, kind: 'journal', date: t.date, uid: t.uid }
   if (t.kind === 'structure') return { key: 'structure', kind: 'structure' }
   if (t.kind === 'calendar') return { key: 'calendar', kind: 'calendar', date: t.date }
@@ -108,6 +108,7 @@ function toInput(t: Tab): TabInput {
   if (t.kind === 'feedback') return { kind: 'feedback', uid: t.uid }
   if (t.kind === 'actor') return { kind: 'actor', uid: t.uid }
   if (t.kind === 'tag') return { kind: 'tag', tag: t.tag }
+  if (t.kind === 'new') return { kind: 'new', note: t.note, n: t.n }
   return { kind: t.kind }
 }
 
@@ -149,13 +150,11 @@ export function Workspace({
   const [start] = useState(() => {
     // 휴대폰은 늘 '오늘'부터 (사용자 결정 2026-12-15)
     if (narrow) return { tabs: [GRAPH_TAB, TODAY_TAB], active: 'today' }
-    if (settings.home === 'journal') {
-      const t = toTab({ kind: 'journal', date: todayKey(), uid: user.uid })
-      return { tabs: [GRAPH_TAB, t], active: t.key }
-    }
+    // 'journal'은 예전 이름 그대로 두고 이제 '오늘'을 연다 (사용자 요청 2026-12-15: 컴퓨터에도 오늘 칸)
+    if (settings.home === 'journal') return { tabs: [GRAPH_TAB, TODAY_TAB], active: 'today' }
     if (settings.home === 'graph') return { tabs: [GRAPH_TAB], active: 'graph' }
     const restored = prefs.tabs
-      .filter((t) => t.kind !== 'graph' && t.kind !== 'today' && (t.kind !== 'note' || model.byId.has(t.id)))
+      .filter((t) => t.kind !== 'graph' && t.kind !== 'new' && (t.kind !== 'note' || model.byId.has(t.id)))
       .map(toTab)
     const list = [GRAPH_TAB, ...restored.filter((t, i) => restored.findIndex((x) => x.key === t.key) === i)]
     const active = list[prefs.activeTab + 1]?.key ?? 'graph'
@@ -165,7 +164,7 @@ export function Workspace({
   const [activeKey, setActiveKey] = useState(start.active)
   // 열어 둔 탭을 이 기기에 기억한다 (다음에 '지난번 그대로' 열려고)
   useEffect(() => {
-    const rest = tabs.filter((t) => t.kind !== 'graph' && t.kind !== 'today')
+    const rest = tabs.filter((t) => t.kind !== 'graph' && t.kind !== 'new')
     setPrefs({ tabs: rest.map(toInput), activeTab: rest.findIndex((t) => t.key === activeKey) })
   }, [tabs, activeKey, setPrefs])
   const [palette, setPalette] = useState(false)
@@ -173,8 +172,6 @@ export function Workspace({
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [highlight, setHighlightState] = useState<{ ids: Set<string>; label: string } | null>(null)
   const [quick, setQuick] = useState(false)
-  const [newNote, setNewNote] = useState(false)
-  const [memoOpen, setMemoOpen] = useState(false)
   const [toast, setToast] = useState<Toast | null>(null)
   const [feedbackPreset, setFeedbackPreset] = useState<FeedbackPreset | null>(null)
   const { seen, since, mark } = useSeen(user.uid)
@@ -249,7 +246,9 @@ export function Workspace({
   const record = (input: TabInput) => {
     const h = history.current
     if (tabKey(h.list[h.at]) === tabKey(input)) return
-    h.list = [...h.list.slice(0, h.at + 1), input].slice(-100)
+    // 새 노트 쓰기 화면은 만든 노트로 바뀌면 기록에서도 그 노트로 바꾼다 (뒤로 가면 빈 쓰기 화면이 나오지 않게)
+    const keep = h.list[h.at]?.kind === 'new' ? h.at : h.at + 1
+    h.list = [...h.list.slice(0, keep), input].slice(-100)
     h.at = h.list.length - 1
     syncNav()
   }
@@ -266,7 +265,8 @@ export function Workspace({
         const cur = old.find((t) => t.key === activeKey)
         // 노트·일지·배우 페이지는 지금 탭도 그런 탭이면 그 자리에서 바꾼다 (옵시디언처럼)
         const swappable = (k: Tab['kind']) => k === 'note' || k === 'journal' || k === 'actor'
-        const replace = !opts?.newTab && cur && swappable(cur.kind) && swappable(tab.kind)
+        // 새 노트 쓰기 화면은 만들고 나면 그 노트로 바뀐다
+        const replace = !opts?.newTab && cur && (swappable(cur.kind) || cur.kind === 'new') && swappable(tab.kind)
         if (replace) return old.map((t) => (t.key === cur.key ? tab : t))
         return [...old, tab]
       })
@@ -348,7 +348,7 @@ export function Workspace({
   const commands: Command[] = [
     { id: 'find', group: '찾기', label: '모든 칸에서 찾기', icon: Search, run: () => setQuick(true) },
     { id: 'palette', group: '찾기', label: '명령 찾기', icon: CommandIcon, run: () => setPalette(true), hidden: true },
-    { id: 'new-note', group: '노트', label: '새 노트', icon: FilePlus2, run: () => setNewNote(true) },
+    { id: 'new-note', group: '노트', label: '새 노트', icon: FilePlus2, run: () => open({ kind: 'new', note: 'keyword' }) },
     {
       id: 'pin',
       group: '노트',
@@ -359,7 +359,8 @@ export function Workspace({
     },
     { id: 'graph', group: '열기', label: '그래프 뷰', icon: Waypoints, run: () => open({ kind: 'graph' }) },
     { id: 'structure', group: '열기', label: '구조 보기', icon: Network, run: () => open({ kind: 'structure' }) },
-    { id: 'today', group: '열기', label: '오늘 내 훈련 일지', icon: NotebookPen, run: () => open({ kind: 'journal', date: todayKey(), uid: user.uid }) },
+    { id: 'today', group: '열기', label: '오늘', icon: Sun, run: () => open({ kind: 'today' }) },
+    { id: 'today-journal', group: '열기', label: '오늘 내 훈련 일지', icon: NotebookPen, run: () => open({ kind: 'journal', date: todayKey(), uid: user.uid }) },
     { id: 'feedback', group: '열기', label: '피드백 보관함', icon: MessageSquareText, run: () => open({ kind: 'feedback' }) },
     { id: 'board', group: '열기', label: '이야기거리 판', icon: LayoutDashboard, run: () => open({ kind: 'board' }) },
     { id: 'calendar', group: '열기', label: '공유 캘린더', icon: CalendarDays, run: () => open({ kind: 'calendar' }) },
@@ -473,7 +474,7 @@ export function Workspace({
     openPalette: () => setPalette(true),
     hotkey: (id) => hotkeyOf(id, settings),
     togglePin,
-    openMemo: () => setMemoOpen(true),
+    newNote: (note = 'keyword') => open({ kind: 'new', note }),
     narrow,
   }
 
@@ -496,7 +497,7 @@ export function Workspace({
     <WorkspaceContext.Provider value={ws}>
       <div className="flex h-dvh flex-col overflow-hidden bg-app pt-[var(--safe-top)] pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)] text-ink">
         <div className="flex min-h-0 flex-1">
-          {!narrow && <Ribbon activeKind={active.kind} onNewNote={() => setNewNote(true)} />}
+          {!narrow && <Ribbon activeKind={active.kind} onNewNote={() => open({ kind: 'new', note: 'keyword' })} />}
 
           {!narrow && prefs.leftOpen && (
             <>
@@ -540,7 +541,8 @@ export function Workspace({
                 <GraphView highlightLabel={highlight?.label ?? null} />
               </div>
               {active.kind === 'today' && <div className="absolute inset-0"><TodayView /></div>}
-              {active.kind === 'note' && <div className="absolute inset-0"><NoteView id={active.id} /></div>}
+              {active.kind === 'note' && <div className="absolute inset-0"><NoteView id={active.id} edit={active.edit} /></div>}
+              {active.kind === 'new' && <div className="absolute inset-0"><NewNoteView key={active.n} note={active.note} /></div>}
               {active.kind === 'structure' && <div className="absolute inset-0"><StructureView /></div>}
               {active.kind === 'calendar' && <div className="absolute inset-0"><CalendarView key={active.date ?? ''} date={active.date} /></div>}
               {active.kind === 'journal' && <div className="absolute inset-0"><JournalView date={active.date} uid={active.uid} /></div>}
@@ -563,7 +565,7 @@ export function Workspace({
           )}
         </div>
         <OfflineNotice team={store.mode === 'team'} />
-        {narrow ? <MobileBar activeKind={active.kind} onNewNote={() => setNewNote(true)} /> : <StatusBar noteId={currentId} notice={notice} />}
+        {narrow ? <MobileBar activeKind={active.kind} onNewNote={() => open({ kind: 'new', note: 'keyword' })} /> : <StatusBar noteId={currentId} notice={notice} />}
 
         {/* 휴대폰: 사이드바는 위로 덮는 서랍 */}
         {narrow && (prefs.leftOpen || prefs.rightOpen) && (
@@ -581,8 +583,6 @@ export function Workspace({
         )}
 
         {quick && <QuickSwitcher onClose={() => setQuick(false)} />}
-        {newNote && <NewNoteDialog onClose={() => setNewNote(false)} />}
-        {memoOpen && <MemoSheet onClose={() => setMemoOpen(false)} />}
         {trashOpen && <TrashDialog onClose={() => setTrashOpen(false)} />}
         {welcome && <WelcomeDialog onClose={() => setWelcome(false)} />}
         {nameOpen && <NameDialog onClose={() => setNameOpen(false)} />}

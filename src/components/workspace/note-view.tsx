@@ -15,7 +15,7 @@ import { RevisionsButton } from './revisions'
 import { saveStateText, useAutosave } from './autosave'
 
 /** 노트 탭: 제목, 속성, 본문(읽기 ↔ 편집) */
-export function NoteView({ id }: { id: string }) {
+export function NoteView({ id, edit = false }: { id: string; edit?: boolean }) {
   const ws = useWs()
   const f = ws.model.byId.get(id)
   if (!f) {
@@ -28,19 +28,20 @@ export function NoteView({ id }: { id: string }) {
       </div>
     )
   }
-  return <NoteBody key={f.id} f={f} />
+  return <NoteBody key={f.id} f={f} edit={edit} />
 }
 
-function NoteBody({ f }: { f: Fragment }) {
+function NoteBody({ f, edit }: { f: Fragment; edit: boolean }) {
   const ws = useWs()
-  const [editing, setEditing] = useState(false)
+  // 새 노트를 만들고 넘어오면 곧장 본문 고치기 (옵시디언처럼)
+  const [editing, setEditing] = useState(edit && f.kind === 'keyword')
   const [draft, setDraft] = useState(f.body)
   const [base, setBase] = useState(f.updatedAt)
   const [confirmRemove, setConfirmRemove] = useState(false)
   const [renaming, setRenaming] = useState(false)
   const isNote = f.kind === 'keyword'
   const pinned = ws.settings.pinned.includes(f.id)
-  const tags = isNote ? findTags(f.body) : []
+  const tags = findTags(isNote ? f.body : f.text)
   const parents = (ws.model.linksOf.get(f.id) ?? []).filter((l) => l.rel === 'includes' && l.from && l.from !== f.id).map((l) => l.from!)
   const children = (ws.model.linksOf.get(f.id) ?? []).filter((l) => l.rel === 'includes' && l.from === f.id).map((l) => otherEnd(l, f.id))
   const alsoThrown = Object.entries(f.throwers).filter(([uid]) => uid !== f.createdBy.uid)
@@ -137,9 +138,10 @@ function NoteBody({ f }: { f: Fragment }) {
           <Prop icon={CalendarClock} label="만든 때">
             {formatWhen(f.createdAt)}
           </Prop>
-          {f.updatedBy && (
+          {/* 기본 틀 (사용자 요청 2026-12-15): 개념 노트는 고친 사람·태그 칸이 비어 있어도 늘 보인다 */}
+          {isNote && (
             <Prop icon={Users} label="고친 사람">
-              {whoDid(f.updatedBy, ws.user)} {formatWhen(f.updatedAt)}에 고쳤어요
+              {f.updatedBy ? `${whoDid(f.updatedBy, ws.user)} ${formatWhen(f.updatedAt)}에 고쳤어요` : <span className="text-ink-3">아직 없어요</span>}
             </Prop>
           )}
           {(parents.length > 0 || children.length > 0) && (
@@ -152,6 +154,11 @@ function NoteBody({ f }: { f: Fragment }) {
                   <Chip key={c} onClick={() => ws.open({ kind: 'note', id: c })}>↓ {ws.model.byId.get(c)?.text}</Chip>
                 ))}
               </span>
+            </Prop>
+          )}
+          {tags.length === 0 && isNote && (
+            <Prop icon={Hash} label="태그">
+              <span className="text-ink-3">본문에 #태그를 적으면 여기 모여요</span>
             </Prop>
           )}
           {tags.length > 0 && (
@@ -207,6 +214,7 @@ function NoteBody({ f }: { f: Fragment }) {
                 onCancel={() => void save()}
                 maxLength={BODY_MAX}
                 label={`${f.text} 본문`}
+                startAtEnd
                 placeholder={'이 개념을 내 말로 정리해 보세요.\n\n## 핵심\n- 다른 개념은 [[정서 기억]]처럼 쓰면 링크가 돼요\n- #태그 로 묶을 수 있어요'}
               />
               <div className="sticky bottom-3 mt-3 flex items-center gap-2 rounded-lg border border-line bg-raised/95 p-2 shadow-sm backdrop-blur">
@@ -264,7 +272,7 @@ function NoteBody({ f }: { f: Fragment }) {
   )
 }
 
-function Prop({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
+export function Prop({ icon: Icon, label, children }: { icon: LucideIcon; label: string; children: ReactNode }) {
   return (
     <div className="grid grid-cols-[7.5rem_1fr] items-start gap-2">
       <dt className="flex items-center gap-2 pt-px text-ink-3">

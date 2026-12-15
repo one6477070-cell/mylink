@@ -191,7 +191,7 @@ function ViewTab({ deviceFontSize, onDeviceFontSize }: { deviceFontSize: FontSiz
           options={[
             { value: 'last', label: '지난번 그대로' },
             { value: 'graph', label: '그래프' },
-            { value: 'journal', label: '오늘 내 일지' },
+            { value: 'journal', label: '오늘' },
           ]}
         />
       </Row>
