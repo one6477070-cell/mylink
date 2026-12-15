@@ -65,7 +65,7 @@
 
 ### 푸시 알림 (선택)
 
-화면 설정 → 알림에서 기기마다 켜요. 쓰려면 Vercel 환경 변수 세 개가 더 있어야 해요.
+화면 설정 → 알림에서 기기마다 켜요. 쓰려면 Vercel 환경 변수 세 개가 더 있어야 해요 (2026-12-15 Production·Preview에 넣어 둠).
 
 1. 내 컴퓨터에서 `npx web-push generate-vapid-keys`로 키 한 쌍을 만들어요.
 2. Vercel → Settings → Environment Variables에 넣고 Redeploy
