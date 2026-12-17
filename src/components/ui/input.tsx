@@ -3,10 +3,10 @@ import { cn } from '@/lib/utils'
 
 /** 모바일에서 확대되지 않도록 작은 화면은 16px */
 export const inputClass =
-  'w-full rounded-md border border-input bg-floor px-3 text-base text-chalk placeholder:text-chalk-dim/70 outline-offset-1 focus-visible:outline-2 focus-visible:outline-ring md:text-[15px]'
+  'w-full rounded-md border border-line bg-raised px-2.5 text-base text-ink placeholder:text-ink-3 outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/20 md:text-sm'
 
 export function Input({ className, ...props }: ComponentProps<'input'>) {
-  return <input className={cn(inputClass, 'h-10', className)} {...props} />
+  return <input className={cn(inputClass, 'h-9', className)} {...props} />
 }
 
 export function Textarea({ className, ...props }: ComponentProps<'textarea'>) {
