@@ -30,6 +30,9 @@ const FOLDER = conf.folder ?? '연결 지도'
 const OUT = join(VAULT, FOLDER)
 const STATE_FILE = join(OUT, '.sync-state.json')
 const KINDS = { note: '원자 노트', journal: '일지', feedback: '피드백', me: '나에 대해 알아가기', manual: '매뉴얼' }
+// 받지 않을 개념 노트(시험 글 등)와 '확인 필요' 태그를 달 노트: 사이트 id 또는 제목으로 config.json에 적는다
+const SKIP = new Set((conf.skip ?? []).map((x) => String(x).normalize('NFC')))
+const REVIEW = Object.fromEntries(Object.entries(conf.review ?? {}).map(([k, v]) => [k.normalize('NFC'), v]))
 
 const nfc = (s) => String(s ?? '').normalize('NFC')
 const sha = (s) => createHash('sha1').update(s).digest('hex').slice(0, 16)
@@ -111,6 +114,8 @@ async function siteItems() {
 
   for (const f of frags) {
     if (f.kind === 'thought' || !f.text) continue
+    if (SKIP.has(f.id) || SKIP.has(nfc(f.text))) continue
+    const why = REVIEW[f.id] ?? REVIEW[nfc(f.text)]
     const rel = links
       .filter((l) => l.a === f.id || l.b === f.id)
       .map((l) => {
@@ -123,7 +128,7 @@ async function siteItems() {
       .filter(Boolean)
     const who = Object.values(f.throwers ?? {}).join(', ') || f.createdBy?.name || ''
     const text =
-      props({ 출처: '연결 지도', 사이트_id: f.id, 던진_사람: who, 만든_때: seoul(f.createdAt ?? 0), 고친_때: f.updatedAt ? seoul(f.updatedAt) : '' }) +
+      props({ 출처: '연결 지도', 사이트_id: f.id, 던진_사람: who, 만든_때: seoul(f.createdAt ?? 0), 고친_때: f.updatedAt ? seoul(f.updatedAt) : '', tags: why ? '확인필요' : '', 확인할_점: why ?? '' }) +
       `${nfc(f.body).trim()}\n${rel.length ? `\n## 사이트에서 이은 관계\n${rel.join('\n')}\n` : ''}`
     items.push({ key: `note:${f.id}`, kind: 'note', title: nfc(f.text), file: safe(f.text), body: nfc(f.body), text })
   }

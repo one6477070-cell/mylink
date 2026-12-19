@@ -23,5 +23,6 @@
    { "vault": "/Users/<나>/Documents/<볼트>", "folder": "연결 지도" }
    ```
    `me`(내 uid)를 적지 않으면 공간의 첫 운영진으로 봐요.
+   받지 않을 개념 노트(시험 글 등)는 `"skip": ["제목 또는 사이트 id"]`, 영구 노트로 애매한 것은 `"review": {"제목": "이유"}`로 적으면 `tags: 확인필요`와 이유가 붙어요.
 3. `bash scripts/obsidian-sync/install.sh` (기본 매일 4:30). 처음엔 `node ~/.local/share/yeongyeol-sync/sync.mjs --dry`로 무엇을 할지 먼저 볼 수 있어요.
 4. 볼트가 `~/Documents` 안이면 macOS가 예약 실행을 막을 수 있어요. 시스템 설정 → 개인정보 보호 및 보안 → 전체 디스크 접근 권한에 설치 때 나온 node를 더해 주세요.
