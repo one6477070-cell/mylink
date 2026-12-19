@@ -30,7 +30,11 @@ const FOLDER = conf.folder ?? '연결 지도'
 const OUT = join(VAULT, FOLDER)
 const STATE_FILE = join(OUT, '.sync-state.json')
 const KINDS = { note: '원자 노트', journal: '일지', feedback: '피드백', me: '나에 대해 알아가기', manual: '매뉴얼' }
-// 받지 않을 개념 노트(시험 글 등)와 '확인 필요' 태그를 달 노트: 사이트 id 또는 제목으로 config.json에 적는다
+// 영구 노트 최소 원칙 (사용자 요청 2026-12-20, 매일 적용):
+//  - 본문이 거의 없는 개념 노트(글자 10자 미만)는 시험 글로 보고 받지 않는다.
+//  - 본문이 짧은 것(60자 미만)은 받되 tags: 확인필요 와 이유를 단다.
+//  - config.json의 skip(늘 받지 않기)·review(늘 확인필요, 위 규칙보다 먼저)로 사람이 정한 것을 덮어쓸 수 있다.
+//  - config.duet(볼트 안 경로)이 있으면, 새로 들어오거나 거른 것이 있는 날 그 노트 끝에 한 덩어리로 알린다.
 const SKIP = new Set((conf.skip ?? []).map((x) => String(x).normalize('NFC')))
 const REVIEW = Object.fromEntries(Object.entries(conf.review ?? {}).map(([k, v]) => [k.normalize('NFC'), v]))
 
@@ -111,11 +115,21 @@ async function siteItems() {
   ])
   const byId = new Map(frags.map((f) => [f.id, f]))
   const items = []
+  const skipped = []
 
   for (const f of frags) {
     if (f.kind === 'thought' || !f.text) continue
-    if (SKIP.has(f.id) || SKIP.has(nfc(f.text))) continue
-    const why = REVIEW[f.id] ?? REVIEW[nfc(f.text)]
+    if (SKIP.has(f.id) || SKIP.has(nfc(f.text))) {
+      skipped.push({ key: `note:${f.id}`, title: nfc(f.text), why: '설정에서 받지 않기로 함' })
+      continue
+    }
+    const len = plain(f.body ?? '').length
+    let why = REVIEW[f.id] ?? REVIEW[nfc(f.text)]
+    if (!why && len < 10) {
+      skipped.push({ key: `note:${f.id}`, title: nfc(f.text), why: len ? `본문이 ${len}자뿐인 시험 글로 보여요` : '본문이 비어 있어요' })
+      continue
+    }
+    if (!why && len < 60) why = `본문이 짧아요(${len}자). 한 가지 주장이 서 있는지 확인해 주세요.`
     const rel = links
       .filter((l) => l.a === f.id || l.b === f.id)
       .map((l) => {
@@ -130,7 +144,7 @@ async function siteItems() {
     const text =
       props({ 출처: '연결 지도', 사이트_id: f.id, 던진_사람: who, 만든_때: seoul(f.createdAt ?? 0), 고친_때: f.updatedAt ? seoul(f.updatedAt) : '', tags: why ? '확인필요' : '', 확인할_점: why ?? '' }) +
       `${nfc(f.body).trim()}\n${rel.length ? `\n## 사이트에서 이은 관계\n${rel.join('\n')}\n` : ''}`
-    items.push({ key: `note:${f.id}`, kind: 'note', title: nfc(f.text), file: safe(f.text), body: nfc(f.body), text })
+    items.push({ key: `note:${f.id}`, kind: 'note', title: nfc(f.text), file: safe(f.text), body: nfc(f.body), text, review: why })
   }
   for (const j of journals) {
     if (j.createdBy?.uid !== me || !nfc(j.body).trim()) continue
@@ -154,7 +168,7 @@ async function siteItems() {
     const text = props({ 출처: '연결 지도', 고친_때: manual.updatedAt ? seoul(manual.updatedAt) : '', 마지막으로_고친_사람: manual.updatedBy?.name ?? '' }) + `${nfc(manual.body).trim()}\n`
     items.push({ key: 'manual', kind: 'manual', title: '스터디 매뉴얼', file: '스터디 매뉴얼', body: nfc(manual.body), text })
   }
-  return items
+  return { items, skipped }
 }
 
 // ---------- 볼트에서 비슷한 노트 찾기 ----------
@@ -217,8 +231,11 @@ function overlapsOf(item, index) {
 }
 
 // ---------- 쓰기 ----------
-function main(items) {
+function main({ items, skipped }) {
   const state = existsSync(STATE_FILE) ? JSON.parse(readFileSync(STATE_FILE, 'utf8')) : { items: {}, overlaps: {} }
+  const prevOverlaps = state.overlaps ?? {}
+  const prevSkipped = state.skipped ?? {}
+  const reviews = []
   const index = vaultIndex()
   const log = { 새로: [], 고침: [], 사본: [], 겹침: [], 옮겨짐: [] }
   const write = (path, text) => {
@@ -245,6 +262,7 @@ function main(items) {
       write(join(VAULT, rel), it.text)
       state.items[it.key] = { path: rel, hash: h, at: today }
       log.새로.push(it.title)
+      if (it.review) reviews.push({ title: it.title, path: rel, why: it.review })
       continue
     }
     if (s.hash === h || s.moved) continue
@@ -267,6 +285,9 @@ function main(items) {
     }
   }
   state.overlaps = overlaps
+  const newSkipped = skipped.filter((x) => !prevSkipped[x.key] && !state.items[x.key])
+  state.skipped = Object.fromEntries(skipped.map((x) => [x.key, x.title]))
+  const newOverlaps = Object.entries(overlaps).filter(([k]) => !prevOverlaps[k]).map(([, o]) => o)
   log.겹침 = Object.values(overlaps).map((o) => o.title)
 
   // 겹치는 노트 목록: 매번 새로 쓴다 (합치거나 지우지 않는다)
@@ -291,6 +312,29 @@ function main(items) {
   const LOG = join(OUT, '동기화 기록.md')
   const old = existsSync(LOG) ? readFileSync(LOG, 'utf8').split('\n').slice(4).join('\n').trim() : ''
   write(LOG, ['# 동기화 기록', '', '연결 지도 → 이 볼트, 하루 한 번. 새것이 위에 있어요.', '', summary, ...detail, ...(old ? [old] : [])].join('\n').split('\n').slice(0, 400).join('\n') + '\n')
+  // 클로드 듀엣 노트에 알리기: 새로 들어오거나 거른 것이 있는 날만, 노트 끝에 덧붙인다 (원래 글은 건드리지 않는다)
+  if (conf.duet && (log.새로.length || newSkipped.length || newOverlaps.length || log.사본.length)) {
+    const link = (p) => `[[${nfc(p).replace(/\.md$/, '')}|${basename(p, '.md')}]]`
+    const counts = Object.entries(KINDS)
+      .map(([k, label]) => [label, items.filter((it) => it.kind === k && log.새로.includes(it.title)).length])
+      .filter(([, n]) => n)
+      .map(([l, n]) => `${l} ${n}`)
+      .join(', ')
+    const part = [
+      '',
+      `## ${today} 연결 지도 → 볼트`,
+      log.새로.length ? `- 들어온 글 ${log.새로.length}개: ${counts}` : '',
+      newOverlaps.length ? `- 볼트에 비슷한 노트가 있어 안 만든 것 ${newOverlaps.length}개 → [[${FOLDER}/겹치는 노트 목록]]` : '',
+      newSkipped.length ? `- 시험 글·빈 글이라 받지 않음: ${newSkipped.map((x) => `${x.title} (${x.why})`).join(', ')}` : '',
+      ...reviews.map((r) => `- #확인필요 ${link(r.path)} — ${r.why}`),
+      log.사본.length ? `- 옵시디언에서 고친 노트라 사이트 새 글을 사본으로 둠: ${log.사본.join(', ')}` : '',
+      reviews.length ? '- [ ] 확인필요 노트 보고 태그 지우거나 옮기기' : '',
+    ].filter((x, i) => i < 2 || x)
+    const D = join(VAULT, conf.duet)
+    if (!DRY && existsSync(D)) writeFileSync(D, readFileSync(D, 'utf8').replace(/\n*$/, '\n') + part.join('\n') + '\n')
+    else if (!existsSync(D)) console.log(`클로드 듀엣 노트가 없어요: ${conf.duet}`)
+    console.log(part.join('\n'))
+  }
   if (!DRY) writeFileSync(STATE_FILE, JSON.stringify(state, null, 1))
   console.log(summary)
   for (const k of ['새로', '고침', '사본', '겹침', '옮겨짐']) if (log[k].length) console.log(`${k}: ${log[k].join(' | ')}`)
