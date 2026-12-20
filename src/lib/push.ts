@@ -5,15 +5,19 @@
  * 서버 없이 쓰는 무료 요금제라, 알림은 일을 한 사람의 브라우저가 저장에 성공한 뒤 /api/push에 부탁해서 나간다.
  */
 
-export type PushKind = 'manual' | 'calendar' | 'feedback' | 'board' | 'notes'
+export type PushKind = 'manual' | 'calendar' | 'feedback' | 'journal' | 'board' | 'notes'
 
 export const PUSH_KINDS: { id: PushKind; label: string; hint: string; default: boolean }[] = [
   { id: 'manual', label: '매뉴얼이 바뀌면', hint: '누가 어디를 고쳤는지', default: true },
   { id: 'calendar', label: '새 일정', hint: '날짜와 일정 이름', default: true },
   { id: 'feedback', label: '나에게 온 피드백', hint: '나에게 쓴 것과 주고받은 피드백의 댓글', default: true },
+  { id: 'journal', label: '일지 쓰기 알림', hint: '스터디가 있는 날 밤 9시 30분쯤, 그날 일지를 아직 안 썼으면', default: true },
   { id: 'board', label: '새 이야기거리', hint: '질문·소통 지점·발제 카드', default: false },
   { id: 'notes', label: '새 개념 노트', hint: '지도에 새 개념이 생기면', default: false },
 ]
+
+/** '일지 쓰기 알림'이 생기기 전에 켠 기기는 고른 적이 없으니 켬으로 본다 (서버 /api/cron/journal 도 같은 규칙) */
+export const JOURNAL_KIND_SINCE = Date.parse('2026-12-20T06:00:00Z')
 
 export const DEFAULT_PUSH_KINDS: PushKind[] = PUSH_KINDS.filter((k) => k.default).map((k) => k.id)
 
