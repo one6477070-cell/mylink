@@ -41,6 +41,7 @@ import { todayKey } from '../dates'
 import { cleanFeedback, cleanName, cleanPost, cleanProfile, cleanReply, toPostKind } from '../entries'
 import { displayThought } from '../keyword'
 import { normalizeSettings } from '../settings'
+import { JOURNAL_KIND_SINCE, type PushKind } from '../push'
 import type { CalEvent, Feedback, Fragment, Journal, Link, Manual, MapData, Person, Post, Profile, Reply, Revision, RevisionTarget, TrashItem, TrashKind } from '../types'
 import { EditConflict, keepRevision, type MapStore } from './types'
 
@@ -390,7 +391,10 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
       if (!snap.exists()) return null
       const d = snap.data()
       if (d.uid !== user.uid) return null
-      return { id, endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth, kinds: d.kinds ?? [], device: d.device ?? '' }
+      const kinds: PushKind[] = d.kinds ?? []
+      const before = (d.updatedAt?.toMillis?.() ?? 0) < JOURNAL_KIND_SINCE
+      if (before && !kinds.includes('journal')) kinds.push('journal')
+      return { id, endpoint: d.endpoint, p256dh: d.p256dh, auth: d.auth, kinds, device: d.device ?? '' }
     },
     async savePushDevice(user, d) {
       await setDoc(pushRef(d.id), {
