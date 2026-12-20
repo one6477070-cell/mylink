@@ -22,7 +22,8 @@ export default function MapScreen({ demo }: { demo: boolean }) {
   const [user, setUser] = useState<Person | null | undefined>(undefined)
   const [membership, setMembership] = useState<{ uid: string; ok: boolean } | null>(null)
   const [map, setMap] = useState<{ uid: string; data: MapData } | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  // 오류는 어느 계정에서 났는지와 같이 둔다 (uid null = 로그인 전, 저장소 준비 중)
+  const [error, setError] = useState<{ uid: string | null; text: string } | null>(null)
   // 더 오래된 일지·피드백까지 불러왔는지 (이 화면에서만)
   const [historyAll, setHistoryAll] = useState(false)
 
@@ -30,7 +31,7 @@ export default function MapScreen({ demo }: { demo: boolean }) {
     let alive = true
     getStore(demo ? 'demo' : 'auto').then(
       (s) => alive && setStore(s),
-      (e) => alive && setError(describeError(e)),
+      (e) => alive && setError({ uid: null, text: describeError(e) }),
     )
     return () => {
       alive = false
@@ -47,7 +48,7 @@ export default function MapScreen({ demo }: { demo: boolean }) {
     let alive = true
     store.isMember(user).then(
       (ok) => alive && setMembership({ uid: user.uid, ok }),
-      (e) => alive && setError(describeError(e)),
+      (e) => alive && setError({ uid: user.uid, text: describeError(e) }),
     )
     return () => {
       alive = false
@@ -63,7 +64,7 @@ export default function MapScreen({ demo }: { demo: boolean }) {
     const since = historyAll ? null : addDays(todayKey(), -RECENT_DAYS)
     return store.watchMap(
       (data) => setMap({ uid, data }),
-      (e) => setError(describeError(e)),
+      (e) => setError({ uid, text: describeError(e) }),
       { since },
     )
   }, [store, uid, isMember, historyAll])
@@ -72,11 +73,14 @@ export default function MapScreen({ demo }: { demo: boolean }) {
   const memberName = map?.data.members.find((m) => m.uid === uid)?.name
   const me = useMemo(() => (user ? { uid: user.uid, name: memberName ?? user.name } : null), [user, memberName])
 
-  if (error) {
+  // 로그아웃하거나 다른 계정으로 들어오면 앞 계정에서 난 오류는 보이지 않는다
+  const shownError = error && (error.uid === null || error.uid === uid) ? error.text : null
+
+  if (shownError) {
     return (
       <FullscreenMessage
         title="지도"
-        body={error}
+        body={shownError}
         action={
           <Button variant="outline" onClick={() => window.location.reload()}>
             다시 불러오기
