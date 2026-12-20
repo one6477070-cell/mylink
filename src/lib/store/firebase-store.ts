@@ -321,6 +321,11 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
       const push = () => {
         if (keys.every((k) => k in parts)) cb({ ...parts } as MapData)
       }
+      // 로그아웃하면 화면이 구독을 끊기 전에 Firestore가 '권한 없음'을 먼저 보낼 수 있다.
+      // 그건 오류가 아니라 로그아웃이 된 것이니, 로그인한 사람이 없을 때 온 오류는 화면에 넘기지 않는다
+      const fail = (e: unknown) => {
+        if (auth.currentUser) onError(e)
+      }
       const watch = <K extends keyof MapData>(
         key: K,
         src: Query<DocumentData>,
@@ -336,7 +341,7 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
             if (key === 'fragments') latestFragments = list as Fragment[]
             push()
           },
-          onError,
+          fail,
         )
       // 일지·피드백은 쌓이는 기록이라 since부터만 받는다 (date 하나로 거르니 색인이 따로 필요 없다)
       const recent = (col: ReturnType<typeof collection>) => (since ? query(col, where('date', '>=', since)) : col)
@@ -360,7 +365,7 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
             parts.manual = manual
             push()
           },
-          onError,
+          fail,
         ),
         onSnapshot(
           spaceRef,
@@ -369,7 +374,7 @@ export function createFirebaseStore(options: FirebaseOptions, spaceId: string): 
             parts.admins = Array.isArray(admins) ? admins.map(String) : []
             push()
           },
-          onError,
+          fail,
         ),
       ]
       return () => stops.forEach((stop) => stop())
