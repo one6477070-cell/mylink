@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 import { formatCombo } from '@/lib/hotkeys'
 import { cn } from '@/lib/utils'
 import { useWs } from './context'
@@ -156,18 +157,38 @@ export function Ribbon({ activeKind, onNewNote }: { activeKind: string; onNewNot
 /** 아래쪽: 체험 모드 메뉴 또는 내 계정. 휴대폰에서는 '더 보기' 안에 같은 패널이 들어간다 */
 function AccountMenu() {
   const ws = useWs()
-  const [open, setOpen] = useState(false)
+  // 열린 자리(버튼 기준). 아이콘 줄은 길면 세로로 밀리는 칸이라 그 안에 띄우면 오른쪽이 잘려 아무것도 안 보인다.
+  // 그래서 메뉴는 body에 그리고 버튼 위치에 맞춰 띄운다
+  const [pos, setPos] = useState<{ left: number; bottom: number } | null>(null)
   const ref = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   const demo = ws.store.mode === 'demo'
+  const open = pos !== null
 
   useEffect(() => {
     if (!open) return
     const close = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+      const t = e.target as Node
+      if (!ref.current?.contains(t) && !panel.current?.contains(t)) setPos(null)
     }
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setPos(null) }
+    const shut = () => setPos(null)
     window.addEventListener('pointerdown', close)
-    return () => window.removeEventListener('pointerdown', close)
+    window.addEventListener('keydown', esc)
+    window.addEventListener('resize', shut)
+    return () => {
+      window.removeEventListener('pointerdown', close)
+      window.removeEventListener('keydown', esc)
+      window.removeEventListener('resize', shut)
+    }
   }, [open])
+
+  const toggle = () => {
+    if (open) return setPos(null)
+    const r = ref.current?.getBoundingClientRect()
+    if (!r) return
+    setPos({ left: r.right + 4, bottom: Math.max(8, window.innerHeight - r.bottom) })
+  }
 
   return (
     <div ref={ref} className="relative">
@@ -175,13 +196,21 @@ function AccountMenu() {
         icon={demo ? FlaskConical : CircleUserRound}
         label={demo ? '체험 모드 메뉴' : `${ws.user.name} 메뉴`}
         active={open}
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggle}
       />
-      {open && (
-        <div className="absolute bottom-0 left-11 z-50 w-72 rounded-lg border border-line bg-raised p-3 text-sm shadow-[0_12px_32px_rgb(var(--shadow)/0.14)]">
-          <AccountPanel onDone={() => setOpen(false)} />
-        </div>
-      )}
+      {pos &&
+        createPortal(
+          <div
+            ref={panel}
+            role="dialog"
+            aria-label={demo ? '체험 모드 메뉴' : '내 계정 메뉴'}
+            style={{ left: pos.left, bottom: pos.bottom }}
+            className="thin-scroll fixed z-50 max-h-[calc(100dvh-16px)] w-72 overflow-y-auto rounded-lg border border-line bg-raised p-3 text-sm shadow-[0_12px_32px_rgb(var(--shadow)/0.14)]"
+          >
+            <AccountPanel onDone={() => setPos(null)} />
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }
