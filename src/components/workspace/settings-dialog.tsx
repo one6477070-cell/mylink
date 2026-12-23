@@ -4,7 +4,7 @@ import { Bell, ChevronDown, ChevronUp, Eye, EyeOff, Keyboard, LayoutPanelLeft, S
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { RESERVED, comboFromEvent, formatCombo, isUsableCombo } from '@/lib/hotkeys'
-import type { BodyFont, FontSize, Home, MobileStyle, Theme } from '@/lib/settings'
+import { PALETTES, type BodyFont, type FontSize, type Home, type MobileStyle, type Theme } from '@/lib/settings'
 import { cn } from '@/lib/utils'
 import { DEFAULT_HOTKEYS, hotkeyOf, type Command } from './commands'
 import { useWs, type SettingsTab } from './context'
@@ -128,6 +128,32 @@ function ViewTab({ deviceFontSize, onDeviceFontSize }: { deviceFontSize: FontSiz
           ]}
         />
       </Row>
+      <div className="py-2.5">
+        <p className="text-sm font-medium text-ink">색 테마</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-ink-2">누르면 바로 바뀌어요. 위의 화면 밝기를 누르면 기본 색으로 돌아와요.</p>
+        <div role="radiogroup" aria-label="색 테마" className="mt-3 grid grid-cols-5 gap-x-1 gap-y-3">
+          {PALETTES.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              role="radio"
+              aria-checked={s.theme === p.id}
+              onClick={() => ws.updateSettings({ theme: p.id })}
+              className={cn('flex flex-col items-center gap-1.5 rounded-lg px-0.5 py-1.5 text-center text-xs leading-tight', s.theme === p.id ? 'bg-accent-soft font-semibold text-accent' : 'text-ink-2 hover:bg-hover')}
+            >
+              {/* 견본: 왼쪽 바탕색, 오른쪽 칸 색, 가운데 강조색 */}
+              <span
+                data-palette={p.id}
+                aria-hidden
+                className="swatch flex size-10 items-center justify-center rounded-full border border-line-strong bg-[linear-gradient(90deg,var(--app)_50%,var(--surface)_50%)]"
+              >
+                <span className="size-4 rounded-full bg-accent" />
+              </span>
+              {p.label}
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="py-2.5">
         <Row label="본문 글자 크기" hint="노트·일지·배우 페이지·매뉴얼 본문과 고치는 칸">
           <Segmented<FontSize>

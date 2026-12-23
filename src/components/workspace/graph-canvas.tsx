@@ -15,38 +15,31 @@ import type { GraphLink, GraphNode } from '@/lib/graph-data'
  */
 
 const FONT = '"Pretendard Variable", Pretendard, -apple-system, sans-serif'
-const LIGHT = {
-  note: '#8b817a',
-  memo: '#b9afa8',
-  text: '#3a3330',
-  textDim: '#766c66',
-  line: '#d2c8c1',
-  link: '#bfb4ac',
-  accent: '#4f53b8',
-  bg: '#f6f1ed',
-}
-/** 어둡게 (globals.css의 html[data-theme='dark']와 같은 색) */
-const DARK: typeof LIGHT = {
-  note: '#a39a93',
-  memo: '#716a65',
-  text: '#ece7e3',
-  textDim: '#9a928c',
-  line: '#45413e',
-  link: '#5a5450',
-  accent: '#8f93ec',
-  bg: '#222120',
+/** 그래프 색은 globals.css의 색 토큰에서 읽는다 (캔버스는 CSS 변수를 바로 못 써서) */
+function readColors() {
+  const css = getComputedStyle(document.documentElement)
+  const v = (name: string) => css.getPropertyValue(name).trim()
+  return {
+    note: v('--graph-note'),
+    memo: v('--graph-memo'),
+    text: v('--text'),
+    textDim: v('--text-3'),
+    line: v('--graph-line'),
+    link: v('--graph-link'),
+    accent: v('--accent'),
+    bg: v('--surface'),
+  }
 }
 
-/** 지금 화면이 어둡게인지 (내 화면 설정이 <html data-theme>을 바꾼다) */
-function useDark(): boolean {
-  const [dark, setDark] = useState(() => document.documentElement.dataset.theme === 'dark')
+/** 지금 테마의 그래프 색 (내 화면 설정이 <html data-theme data-palette>를 바꾸면 다시 읽는다) */
+function useColors() {
+  const [colors, setColors] = useState(readColors)
   useEffect(() => {
-    const el = document.documentElement
-    const mo = new MutationObserver(() => setDark(el.dataset.theme === 'dark'))
-    mo.observe(el, { attributes: true, attributeFilter: ['data-theme'] })
+    const mo = new MutationObserver(() => setColors(readColors()))
+    mo.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette'] })
     return () => mo.disconnect()
   }, [])
-  return dark
+  return colors
 }
 
 type NodeData = GraphNode & { r: number }
@@ -94,7 +87,7 @@ export default function GraphCanvas({
   const lastClick = useRef<{ id: string; at: number } | null>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
   const [hoverId, setHoverId] = useState<string | null>(null)
-  const C = useDark() ? DARK : LIGHT
+  const C = useColors()
   // 좁은 화면(휴대폰)에서는 이름표가 겹치기 쉬워서 더 가까이 가야 나온다
   const labelShift = box.w > 0 && box.w < 560 ? 0.3 : 0
 

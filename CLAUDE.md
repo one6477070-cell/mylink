@@ -19,6 +19,8 @@
 
 - 방향: 공유형 옵시디언 (사용자 결정, 2026-12-11). 밝고 깔끔한 3단 화면. 예전 무대 테이프 디자인은 걷어 냈다.
 - 색 토큰은 `src/app/globals.css`: 바탕 `app #ebe4df`, 칸 `surface`, 카드 `raised`, 글자 `ink/ink-2/ink-3`, 강조 `accent #4f53b8`. 흐린 글씨 `ink-3`도 칸 바탕에서 4.5:1 이상 (더 어두운 `app` 바탕 위 글씨는 `ink-2`). 어둡게는 `html[data-theme='dark']`에 같은 이름의 색을 다시 잰 것. 강조색 위 글씨는 `text-on-accent`, 그림자는 `rgb(var(--shadow)/…)`로 쓴다 (색을 코드에 박지 않는다).
+- 색 테마 10개 (사용자 결정 2026-12-23): 이름은 `src/lib/settings.ts`의 `PALETTES`, 색은 `globals.css`의 `[data-palette]`, `firestore.rules`의 `settings.theme` 목록과 함께 고친다 (규칙을 먼저 게시하고 배포). 기본 색의 밝게·어둡게·기기 따라와 하나의 값(`theme`)을 나눠 쓴다. 색만 바꾸고 글꼴·배치는 그대로. 그래프는 `--graph-*`를 읽는다.
+- 앱 업데이트 소식: `src/lib/updates.ts`에 적어 배포하면 스터디원 모두의 새 소식·오늘에 한 번 보인다.
 - 강조색은 UI의 '고름·켜짐·링크'에만. 사람 색(`src/lib/colors.ts`의 8색)은 '누가'를 뜻할 때만 (일지 점, 메모 띠, 사람 색 보기).
 - 아이콘은 lucide 한 세트, `strokeWidth 1.75`, 기본 `ink-2`, 켜진 것만 `accent`. 이모지는 쓰지 않는다 ("짜치지 않게").
 - 글꼴은 Pretendard 하나.

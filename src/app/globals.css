@@ -27,6 +27,11 @@
   --warn-line: #e2c48a;
   --mark: #f3e3a6;
   --shadow: 40 30 20;
+  /* 그래프의 점과 선 (graph-canvas.tsx가 읽는다) */
+  --graph-note: #8b817a;
+  --graph-memo: #b9afa8;
+  --graph-link: #bfb4ac;
+  --graph-line: #d2c8c1;
 
   /* 내 화면 설정 (계정별, workspace/settings-hook.ts가 바꾼다) */
   --note-size: 15.5px;
@@ -59,9 +64,269 @@ html[data-theme='dark'] {
   --warn-line: #7a6534;
   --mark: #5c4c1c;
   --shadow: 0 0 0;
+  --graph-note: #a39a93;
+  --graph-memo: #716a65;
+  --graph-link: #5a5450;
+  --graph-line: #45413e;
 }
 html[data-theme='dark'] {
   color-scheme: dark;
+}
+
+/*
+ * 색 테마 10개 (사용자 결정 2026-12-23, 시안 https://claude.ai/artifact/VaMGme9RVJCYG9pgMTqA6V).
+ * 화면 설정에서 고르면 <html data-palette>에 붙고, 설정 창의 견본도 같은 규칙을 쓴다. 이름과 순서는 src/lib/settings.ts의 PALETTES.
+ * 글씨와 강조색은 칸·카드·바탕 위에서 4.5:1 이상으로 잰 값이다 (--text-3은 칸·카드 위에서만).
+ */
+/* 솔숲 */
+:root[data-palette='pine'],
+.swatch[data-palette='pine'] {
+  --app: #d3dfd3;
+  --surface: #eaf1e8;
+  --raised: #fafdf8;
+  --line: #c6d3c5;
+  --line-strong: #a5b7a5;
+  --text: #1d2a21;
+  --text-2: #4b5e50;
+  --text-3: #55675a;
+  --accent: #1f6b45;
+  --on-accent: #ffffff;
+  --mark: #dfe59a;
+  --accent-soft: rgb(31 107 69 / 0.12);
+  --hover: rgb(29 42 33 / 0.06);
+  --danger: #b3372e;
+  --warn-bg: #f6eed2;
+  --warn-line: #c7b87f;
+  --shadow: 29 42 33;
+  --graph-note: #5f7a67;
+  --graph-memo: #a3b6a6;
+  --graph-link: #a9bcab;
+  --graph-line: #bdccbd;
+}
+/* 흰 종이 */
+:root[data-palette='paper'],
+.swatch[data-palette='paper'] {
+  --app: #efefee;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --line: #dededc;
+  --line-strong: #bcbcb9;
+  --text: #161616;
+  --text-2: #565654;
+  --text-3: #6b6b69;
+  --accent: #1a1a1a;
+  --on-accent: #ffffff;
+  --mark: #ffec8a;
+  --accent-soft: rgb(26 26 26 / 0.12);
+  --hover: rgb(22 22 22 / 0.06);
+  --danger: #c02f26;
+  --warn-bg: #faefd7;
+  --warn-line: #d5be8c;
+  --shadow: 22 22 22;
+  --graph-note: #4a4a48;
+  --graph-memo: #adadaa;
+  --graph-link: #c4c4c1;
+  --graph-line: #d6d6d4;
+}
+/* 새벽 안개 */
+:root[data-palette='mist'],
+.swatch[data-palette='mist'] {
+  --app: #d3e0ec;
+  --surface: #ebf2f8;
+  --raised: #fbfdff;
+  --line: #c5d3e0;
+  --line-strong: #a0b4c6;
+  --text: #17242f;
+  --text-2: #485c6d;
+  --text-3: #546677;
+  --accent: #1560a8;
+  --on-accent: #ffffff;
+  --mark: #f7e58f;
+  --accent-soft: rgb(21 96 168 / 0.12);
+  --hover: rgb(23 36 47 / 0.06);
+  --danger: #b8352d;
+  --warn-bg: #f7eed7;
+  --warn-line: #c7b88e;
+  --shadow: 23 36 47;
+  --graph-note: #58748c;
+  --graph-memo: #a0b5c6;
+  --graph-link: #a8bccb;
+  --graph-line: #bcccd9;
+}
+/* 벚꽃 */
+:root[data-palette='blossom'],
+.swatch[data-palette='blossom'] {
+  --app: #f5d5dc;
+  --surface: #fdedf0;
+  --raised: #fffafb;
+  --line: #ecc6cf;
+  --line-strong: #d3a0ad;
+  --text: #331b22;
+  --text-2: #735059;
+  --text-3: #7d5963;
+  --accent: #a82a58;
+  --on-accent: #ffffff;
+  --mark: #ffe39a;
+  --accent-soft: rgb(168 42 88 / 0.12);
+  --hover: rgb(51 27 34 / 0.06);
+  --danger: #b32a1c;
+  --warn-bg: #faebd4;
+  --warn-line: #dcb085;
+  --shadow: 51 27 34;
+  --graph-note: #9a6675;
+  --graph-memo: #d0a5b0;
+  --graph-link: #dbb3bd;
+  --graph-line: #e5c4cc;
+}
+/* 라벤더 */
+:root[data-palette='lavender'],
+.swatch[data-palette='lavender'] {
+  --app: #dfd8f0;
+  --surface: #f1edfa;
+  --raised: #fdfbff;
+  --line: #d1c8e6;
+  --line-strong: #b1a4cf;
+  --text: #241d35;
+  --text-2: #5b5173;
+  --text-3: #665b7f;
+  --accent: #6a3fb5;
+  --on-accent: #ffffff;
+  --mark: #f6e58d;
+  --accent-soft: rgb(106 63 181 / 0.12);
+  --hover: rgb(36 29 53 / 0.06);
+  --danger: #b83030;
+  --warn-bg: #f8ecd7;
+  --warn-line: #cdb291;
+  --shadow: 36 29 53;
+  --graph-note: #776a99;
+  --graph-memo: #b3a8cb;
+  --graph-link: #bdb2d4;
+  --graph-line: #cdc4df;
+}
+/* 손때 묻은 대본 */
+:root[data-palette='script'],
+.swatch[data-palette='script'] {
+  --app: #e3d1a4;
+  --surface: #f3e7c6;
+  --raised: #fcf5df;
+  --line: #d6c391;
+  --line-strong: #b59f68;
+  --text: #2e2412;
+  --text-2: #655530;
+  --text-3: #6d5c36;
+  --accent: #a3281a;
+  --on-accent: #ffffff;
+  --mark: #ffd95e;
+  --accent-soft: rgb(163 40 26 / 0.12);
+  --hover: rgb(46 36 18 / 0.06);
+  --danger: #8f2f12;
+  --warn-bg: #f8e8be;
+  --warn-line: #d0af63;
+  --shadow: 46 36 18;
+  --graph-note: #846f3f;
+  --graph-memo: #bfa974;
+  --graph-link: #c4b07c;
+  --graph-line: #d2c192;
+}
+/* 암전 */
+:root[data-palette='blackout'],
+.swatch[data-palette='blackout'] {
+  --app: #000000;
+  --surface: #0c0c0c;
+  --raised: #191918;
+  --line: #2b2b29;
+  --line-strong: #474744;
+  --text: #f2f0ea;
+  --text-2: #b4b1a8;
+  --text-3: #96938a;
+  --accent: #f5cf5d;
+  --on-accent: #1c1600;
+  --mark: #574812;
+  --accent-soft: rgb(245 207 93 / 0.16);
+  --hover: rgb(255 255 255 / 0.06);
+  --danger: #f08a7e;
+  --warn-bg: #39301d;
+  --warn-line: #6a572f;
+  --shadow: 0 0 0;
+  --graph-note: #a5a298;
+  --graph-memo: #67655f;
+  --graph-link: #4a4945;
+  --graph-line: #373734;
+}
+/* 붉은 막 */
+:root[data-palette='curtain'],
+.swatch[data-palette='curtain'] {
+  --app: #2b0d14;
+  --surface: #38131c;
+  --raised: #491c27;
+  --line: #5d2a36;
+  --line-strong: #7f4351;
+  --text: #fbe9e4;
+  --text-2: #dbb3b0;
+  --text-3: #c69a99;
+  --accent: #ffab8a;
+  --on-accent: #35100a;
+  --mark: #743b20;
+  --accent-soft: rgb(255 171 138 / 0.16);
+  --hover: rgb(255 255 255 / 0.06);
+  --danger: #ff9c94;
+  --warn-bg: #61322a;
+  --warn-line: #8b5637;
+  --shadow: 0 0 0;
+  --graph-note: #cd9698;
+  --graph-memo: #875057;
+  --graph-link: #77404b;
+  --graph-line: #64333d;
+}
+/* 밤바다 */
+:root[data-palette='nightsea'],
+.swatch[data-palette='nightsea'] {
+  --app: #0a1a30;
+  --surface: #10253f;
+  --raised: #193250;
+  --line: #274363;
+  --line-strong: #3f5f83;
+  --text: #e6f0fa;
+  --text-2: #a9bfd6;
+  --text-3: #8ea7c1;
+  --accent: #7cc8f5;
+  --on-accent: #06192b;
+  --mark: #4c4a1c;
+  --accent-soft: rgb(124 200 245 / 0.16);
+  --hover: rgb(255 255 255 / 0.06);
+  --danger: #f59a90;
+  --warn-bg: #39454c;
+  --warn-line: #686655;
+  --shadow: 0 0 0;
+  --graph-note: #8facc9;
+  --graph-memo: #4c6a8a;
+  --graph-link: #3c5a7b;
+  --graph-line: #2f4a69;
+}
+/* 밤숲 */
+:root[data-palette='nightwood'],
+.swatch[data-palette='nightwood'] {
+  --app: #0c1f1a;
+  --surface: #132b24;
+  --raised: #1c3a31;
+  --line: #2a4b40;
+  --line-strong: #44695b;
+  --text: #e7f3ea;
+  --text-2: #abc6b8;
+  --text-3: #90ae9f;
+  --accent: #a5dc86;
+  --on-accent: #0d2209;
+  --mark: #4d5219;
+  --accent-soft: rgb(165 220 134 / 0.16);
+  --hover: rgb(255 255 255 / 0.06);
+  --danger: #f09a8c;
+  --warn-bg: #3b4c32;
+  --warn-line: #6a6c3e;
+  --shadow: 0 0 0;
+  --graph-note: #8fb3a1;
+  --graph-memo: #4d7061;
+  --graph-link: #3f6153;
+  --graph-line: #325145;
 }
 
 @theme inline {

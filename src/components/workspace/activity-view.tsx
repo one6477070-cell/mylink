@@ -13,6 +13,7 @@ const LABEL: Record<Section, string> = {
   board: '이야기거리',
   calendar: '일정',
   manual: '매뉴얼',
+  updates: '업데이트',
 }
 
 const WEEK = 7 * 24 * 60 * 60 * 1000
@@ -55,12 +56,12 @@ export function ActivityView() {
         <ul className="mt-4 divide-y divide-line rounded-lg border border-line bg-raised">
           {list.map((i, n) => (
             <li key={`${i.section}-${i.at}-${n}`}>
-              <button type="button" onClick={() => ws.open(i.open.kind === 'manual' ? { kind: 'manual', jump: Date.now() } : i.open)} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-hover">
+              <button type="button" onClick={() => (i.open.kind === 'settings' ? ws.openSettings('view') : ws.open(i.open.kind === 'manual' ? { kind: 'manual', jump: Date.now() } : i.open))} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-hover">
                 <span className="w-16 shrink-0 pt-0.5 text-xs text-ink-3">{LABEL[i.section]}</span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-ink-2">
                     <span className="inline-flex items-center gap-1">
-                      <span className="size-1.5 shrink-0 rounded-full" style={{ background: ws.model.colorOf(i.who.uid) }} />
+                      {i.section !== 'updates' && <span className="size-1.5 shrink-0 rounded-full" style={{ background: ws.model.colorOf(i.who.uid) }} />}
                       {i.who.name}
                     </span>
                     <span>· {i.what}</span>

@@ -63,7 +63,8 @@ service cloud.firestore {
         allow create, update: if isMember(spaceId) && request.auth.uid == uid
           && request.resource.data.keys().hasOnly(['theme', 'fontSize', 'wide', 'font', 'home', 'pinned',
                'ribbonOrder', 'ribbonHidden', 'mobileStyle', 'mobileOrder', 'mobileHidden', 'hotkeys', 'recent', 'livePreview', 'updatedAt'])
-          && request.resource.data.theme in ['light', 'dark', 'system']
+          && request.resource.data.theme in ['light', 'dark', 'system', 'pine', 'paper', 'mist', 'blossom', 'lavender',
+               'script', 'blackout', 'curtain', 'nightsea', 'nightwood']
           && request.resource.data.fontSize in ['small', 'normal', 'large']
           && request.resource.data.font in ['sans', 'serif']
           && request.resource.data.home in ['last', 'graph', 'journal']

@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { DEFAULT_SETTINGS, FONT_SIZE_PX, normalizeSettings, type FontSize, type Settings } from '@/lib/settings'
+import { DEFAULT_SETTINGS, FONT_SIZE_PX, normalizeSettings, paletteOf, type FontSize, type Settings } from '@/lib/settings'
 import type { MapStore } from '@/lib/store/types'
 import type { Person } from '@/lib/types'
 
@@ -75,23 +75,31 @@ function useSystemDark(): boolean {
 
 const SERIF = '"Noto Serif KR", "Nanum Myeongjo", "AppleMyungjo", "Batang", serif'
 
-/** 설정을 화면에 쓴다: <html data-theme>, 본문 글자 크기·글꼴·폭 (globals.css의 변수) */
+/** 설정을 화면에 쓴다: <html data-theme data-palette>, 본문 글자 크기·글꼴·폭 (globals.css의 변수) */
 export function useApplySettings(settings: Settings, deviceFontSize: FontSize | null) {
   const systemDark = useSystemDark()
-  const dark = settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
+  const palette = paletteOf(settings.theme)
+  const dark = palette?.dark || settings.theme === 'dark' || (settings.theme === 'system' && systemDark)
   const size = FONT_SIZE_PX[deviceFontSize ?? settings.fontSize]
   useEffect(() => {
     const el = document.documentElement
     el.dataset.theme = dark ? 'dark' : 'light'
+    if (palette) el.dataset.palette = palette.id
+    // 휴대폰 상태 표시줄·주소창 색도 바탕색에 맞춘다
+    const bar = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')
+    const barColor = bar?.content
+    if (bar) bar.content = getComputedStyle(el).getPropertyValue('--app').trim()
     el.style.setProperty('--note-size', `${size}px`)
     el.style.setProperty('--note-font', settings.font === 'serif' ? SERIF : 'var(--font-sans)')
     el.style.setProperty('--reading-width', settings.wide ? '72rem' : '46rem')
     return () => {
       delete el.dataset.theme
+      delete el.dataset.palette
+      if (bar && barColor) bar.content = barColor
       el.style.removeProperty('--note-size')
       el.style.removeProperty('--note-font')
       el.style.removeProperty('--reading-width')
     }
-  }, [dark, size, settings.font, settings.wide])
+  }, [dark, palette, size, settings.font, settings.wide])
   return dark
 }
