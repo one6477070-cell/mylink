@@ -374,7 +374,7 @@ export function Workspace({
     { id: 'toggle-right', group: '화면', label: '오른쪽 사이드바 여닫기', icon: PanelRight, run: () => setPrefs({ rightOpen: !prefs.rightOpen, ...(narrow ? { leftOpen: false } : {}) }) },
     { id: 'theme', group: '화면', label: dark ? '밝게 보기' : '어둡게 보기', icon: dark ? Sun : Moon, run: () => updateSettings({ theme: dark ? 'light' : 'dark' }) },
     { id: 'wide', group: '화면', label: settings.wide ? '본문을 읽기 좋은 폭으로' : '본문을 넓게', icon: MoveHorizontal, run: () => updateSettings({ wide: !settings.wide }) },
-    { id: 'settings', group: '화면', label: '화면 설정 열기', icon: Settings2, run: () => setSettingsTab('view') },
+    { id: 'settings', group: '화면', label: '화면 설정 열기', icon: Settings2, run: () => { setSettingsTab('view'); mark(['updates']) } },
     { id: 'shortcuts', group: '화면', label: '단축키 보기·바꾸기', icon: Keyboard, run: () => setSettingsTab('hotkeys') },
   ]
   const commandsRef = useRef(commands)
@@ -470,7 +470,11 @@ export function Workspace({
     openMembers: () => setMembersOpen(true),
     settings,
     updateSettings,
-    openSettings: (tab) => setSettingsTab(tab ?? 'view'),
+    openSettings: (tab) => {
+      setSettingsTab(tab ?? 'view')
+      // 업데이트 소식은 설정을 열어 보면 본 것으로 친다
+      if (!tab || tab === 'view') mark(['updates'])
+    },
     openPalette: () => setPalette(true),
     hotkey: (id) => hotkeyOf(id, settings),
     togglePin,

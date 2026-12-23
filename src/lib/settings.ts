@@ -5,7 +5,25 @@
  * 사이드바 너비·열린 탭처럼 화면 크기에 달린 것은 기기마다 따로 둔다 (workspace/prefs.ts).
  */
 
-export type Theme = 'light' | 'dark' | 'system'
+/** 고를 수 있는 색 테마 (색 값은 globals.css의 data-palette). id를 더하거나 바꾸면 firestore.rules의 settings.theme도 같이 */
+export const PALETTES = [
+  { id: 'pine', label: '솔숲', dark: false },
+  { id: 'paper', label: '흰 종이', dark: false },
+  { id: 'mist', label: '새벽 안개', dark: false },
+  { id: 'blossom', label: '벚꽃', dark: false },
+  { id: 'lavender', label: '라벤더', dark: false },
+  { id: 'script', label: '손때 묻은 대본', dark: false },
+  { id: 'blackout', label: '암전', dark: true },
+  { id: 'curtain', label: '붉은 막', dark: true },
+  { id: 'nightsea', label: '밤바다', dark: true },
+  { id: 'nightwood', label: '밤숲', dark: true },
+] as const
+export type PaletteId = (typeof PALETTES)[number]['id']
+/** 기본 색의 밝게·어둡게·기기 따라, 또는 색 테마 하나 */
+export type Theme = 'light' | 'dark' | 'system' | PaletteId
+const THEMES: readonly Theme[] = ['light', 'dark', 'system', ...PALETTES.map((p) => p.id)]
+
+export const paletteOf = (theme: Theme) => PALETTES.find((p) => p.id === theme)
 export type FontSize = 'small' | 'normal' | 'large'
 export type BodyFont = 'sans' | 'serif'
 export type Home = 'last' | 'graph' | 'journal'
@@ -73,7 +91,7 @@ export function normalizeSettings(raw: unknown): Settings {
     }
   }
   return {
-    theme: pick(v.theme, ['light', 'dark', 'system'] as const, DEFAULT_SETTINGS.theme),
+    theme: pick(v.theme, THEMES, DEFAULT_SETTINGS.theme),
     fontSize: pick(v.fontSize, ['small', 'normal', 'large'] as const, DEFAULT_SETTINGS.fontSize),
     wide: v.wide === true,
     font: pick(v.font, ['sans', 'serif'] as const, DEFAULT_SETTINGS.font),

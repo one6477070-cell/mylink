@@ -1,11 +1,12 @@
 'use client'
 
-import { Bell, BookOpenText, ChevronRight, LayoutDashboard, MessageSquareText, NotebookPen, Share, Smartphone, StickyNote, X } from 'lucide-react'
+import { Bell, BookOpenText, ChevronRight, LayoutDashboard, MessageSquareText, NotebookPen, Palette, Share, Smartphone, StickyNote, X } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { addDays, journalId, todayKey } from '@/lib/dates'
 import { byTime } from '@/lib/events'
 import { displayThought } from '@/lib/keyword'
+import { APP_UPDATES } from '@/lib/updates'
 import { cn } from '@/lib/utils'
 import { TodayFeedback } from './today-feedback'
 import { useWs } from './context'
@@ -24,6 +25,7 @@ export function TodayView() {
   const mine = ws.model.journalById.get(journalId(today, ws.user.uid))
   const news = ws.news
   const manual = news.find((n) => n.section === 'manual')
+  const update = news.some((n) => n.section === 'updates') ? APP_UPDATES.at(-1) : undefined
   const feedback = ws.model.feedback
     .filter((f) => f.to.uid === ws.user.uid && f.createdBy.uid !== ws.user.uid && f.createdAt > ws.since.feedback)
     .sort((a, b) => b.createdAt - a.createdAt)
@@ -66,9 +68,15 @@ export function TodayView() {
           <TodayFeedback />
         </Section>
 
-        {(manual || feedback.length > 0 || posts > 0) && (
+        {(update || manual || feedback.length > 0 || posts > 0) && (
           <Section title="읽을 것">
             <div className="space-y-2">
+              {update && (
+                <Card icon={Palette} onClick={() => ws.openSettings('view')}>
+                  <span className="font-semibold text-ink">{update.title}</span>
+                  <span className="block text-[13px] text-ink-2">{update.hint}</span>
+                </Card>
+              )}
               {manual && (
                 <Card icon={BookOpenText} onClick={() => ws.open({ kind: 'manual', jump: Date.now() })}>
                   <span className="font-semibold text-ink">매뉴얼이 바뀌었어요</span>

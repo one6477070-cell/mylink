@@ -74,7 +74,7 @@ export function RibbonButton({
 /** 칸마다 새것 수 */
 export function useNewCounts() {
   const ws = useWs()
-  const c = { notes: 0, journals: 0, feedback: 0, board: 0, calendar: 0, manual: 0 }
+  const c = { notes: 0, journals: 0, feedback: 0, board: 0, calendar: 0, manual: 0, updates: 0 }
   for (const i of ws.news) c[i.section] += 1
   return { ...c, total: ws.news.length }
 }

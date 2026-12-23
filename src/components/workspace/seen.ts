@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { displayThought } from '@/lib/keyword'
 import type { MapModel } from '@/lib/graph'
 import { POST_KINDS } from '@/lib/entries'
+import { APP_UPDATES } from '@/lib/updates'
 import type { Person } from '@/lib/types'
 import type { TabInput } from './context'
 
@@ -11,8 +12,8 @@ import type { TabInput } from './context'
  * '마지막으로 본 뒤 새로 생긴 것'. 칸마다 마지막으로 연 때를 이 브라우저에만 기억한다
  * (보는 사람의 화면 기록이라 저장소에 넣지 않는다. 서버 없이 지도에서 계산해서 무료 요금제로 된다)
  */
-export type Section = 'notes' | 'journals' | 'feedback' | 'board' | 'calendar' | 'manual'
-export const SECTIONS: Section[] = ['notes', 'journals', 'feedback', 'board', 'calendar', 'manual']
+export type Section = 'notes' | 'journals' | 'feedback' | 'board' | 'calendar' | 'manual' | 'updates'
+export const SECTIONS: Section[] = ['notes', 'journals', 'feedback', 'board', 'calendar', 'manual', 'updates']
 export type Seen = Record<Section, number>
 
 const key = (uid: string) => `yeongyeol-jido:seen:v1:${uid}`
@@ -27,7 +28,8 @@ function load(uid: string): Seen {
       window.localStorage.setItem(key(uid), JSON.stringify(fresh))
       return fresh
     }
-    return { ...fresh, ...(JSON.parse(raw) as Partial<Seen>) }
+    // 업데이트 소식이 생기기 전부터 쓰던 사람은 아직 하나도 못 본 것으로 친다
+    return { ...fresh, updates: 0, ...(JSON.parse(raw) as Partial<Seen>) }
   } catch {
     return fresh
   }
@@ -65,8 +67,12 @@ export type NewsItem = {
   /** '새 개념', '고친 개념', '피드백', '답글' 같은 짧은 말 */
   what: string
   title: string
-  open: TabInput
+  /** 누르면 열 탭. 업데이트 소식은 화면 설정을 연다 */
+  open: TabInput | { kind: 'settings' }
 }
+
+/** 업데이트 소식을 전하는 이름 (사람이 아니다) */
+const APP: Person = { uid: 'app', name: '연결 지도' }
 
 /** 다른 사람이 after 뒤에 한 일 (새것부터). 내 것은 빼고 */
 export function newsSince(model: MapModel, me: string, after: Seen | ((s: Section) => number)): NewsItem[] {
@@ -120,6 +126,9 @@ export function newsSince(model: MapModel, me: string, after: Seen | ((s: Sectio
     if (other(e.createdBy) && e.createdAt > t('calendar')) {
       out.push({ section: 'calendar', at: e.createdAt, who: e.createdBy, what: '새 일정', title: `${e.date.slice(5).replace('-', '.')} ${e.title}`, open: { kind: 'calendar' } })
     }
+  }
+  for (const u of APP_UPDATES) {
+    if (u.at > t('updates')) out.push({ section: 'updates', at: u.at, who: APP, what: '업데이트', title: `${u.title}. ${u.hint}`, open: { kind: 'settings' } })
   }
   return out.sort((a, b) => b.at - a.at)
 }
