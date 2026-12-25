@@ -317,7 +317,7 @@ function EventForm({ day, event, onDone }: { day: string; event: CalEvent | null
   const [v, setV] = useState<EventInput>(
     event
       ? { date: event.date, start: event.start, end: event.end, title: event.title, place: event.place, memo: event.memo }
-      : { date: day, start: '19:00', end: '21:00', title: '', place: '', memo: '' },
+      : { date: day, start: '18:00', end: '21:00', title: '', place: '', memo: '' },
   )
   const allDay = v.start === null
   // 새 일정만: 고른 요일마다 끝나는 날까지 같은 일정을 한 번에 올린다
@@ -358,7 +358,7 @@ function EventForm({ day, event, onDone }: { day: string; event: CalEvent | null
           <input
             type="checkbox"
             checked={allDay}
-            onChange={(e) => setV({ ...v, start: e.target.checked ? null : '19:00', end: e.target.checked ? null : '21:00' })}
+            onChange={(e) => setV({ ...v, start: e.target.checked ? null : '18:00', end: e.target.checked ? null : '21:00' })}
             className="size-4 accent-[var(--accent)]"
           />
           하루 종일
